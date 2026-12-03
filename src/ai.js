@@ -401,9 +401,10 @@ function buildSkillSubjectNdaReply(flags, ctx) {
   return '';
 }
 
-function buildMpcMedicalParentReply(flags, ctx) {
-  const { profile, roadmap, st, lang, L, m, maths, sci, comp, tPct, top1, pcmMatch, polyMatch } = ctx;
-    if (flags.isMpc) {
+function buildMpcReply(flags, ctx) {
+  if (!flags.isMpc) return '';
+  const { profile, st, lang, L, m, maths, sci, comp, tPct, top1, pcmMatch, polyMatch } = ctx;
+  {
       const mOk = m.maths !== null && m.maths >= 70;
       const sOk = m.science !== null && m.science >= 65;
       const sciGap = m.science !== null && m.science < 60;
@@ -427,8 +428,14 @@ function buildMpcMedicalParentReply(flags, ctx) {
             'நேர்மையான பதில்: "எல்லாரும் சொல்கிறார்கள்" என்பதற்காக MPC எடுக்காதீர்கள். உங்கள் மதிப்பெண்கள் (கணிதம் ' + maths + ', அறிவியல் ' + sci + ') அடிப்படையில் ' + gapTextTa + '. முதலில் 4 வாரம் அடிப்படைகளைச் சரிசெய்யுங்கள் அல்லது ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' பாருங்கள்.'
           );
       return ctx.followUpBanner + verdict + (pcmMatch && pcmMatch.conflict ? '\n\n' + L('Conflict flagged: ', 'सावधानी: ', 'గమనిక: ', 'கவனம்: ') + pcmMatch.conflict.flag : '');
-    }
+  }
 
+
+  return '';
+}
+
+function buildMedicalParentReply(flags, ctx) {
+  const { profile, roadmap, st, lang, L, m, sci, tPct, top1 } = ctx;
     if (flags.isMedical) {
       return ctx.followUpBanner + L(
         'Honest take on PCB / NEET: Your Class 10 Science is ' + sci + ' and Science interest is ' + tPct.science + '%. ' +
@@ -631,7 +638,8 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
   return (
     buildPlanOppCompareReply(flags, ctx) ||
     buildSkillSubjectNdaReply(flags, ctx) ||
-    buildMpcMedicalParentReply(flags, ctx) ||
+    buildMpcReply(flags, ctx) ||
+    buildMedicalParentReply(flags, ctx) ||
     buildPolyCommerceDeadlineReply(flags, ctx) ||
     buildDefaultCompanionReply(ctx)
   );

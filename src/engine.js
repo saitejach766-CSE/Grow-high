@@ -1144,26 +1144,42 @@ function applyCustomWeeklyPlan(profile, rawItems) {
   });
 }
 
-function resolveWeeklyContext(profile, matchResult, roadmap, deadlines, lang, variantOffset, L) {
-  const quiz = matchResult.quiz;
-  const topTrait = (quiz && quiz.sortedTraits && quiz.sortedTraits[0]) || 'technology';
-  const topMatch = matchResult.matches && matchResult.matches[0];
-  const altMatch = matchResult.matches && matchResult.matches[1];
+function resolveWeeklyMatchMeta(matchResult, roadmap, lang) {
+  const quiz = matchResult.quiz || {};
+  const sorted = quiz.sortedTraits || [];
+  const topTrait = sorted[0] || 'technology';
+  const pctMap = quiz.pct || {};
+  const matches = matchResult.matches || [];
+  const topMatch = matches[0];
+  const altMatch = matches[1];
   const topMatchName = topMatch ? loc(topMatch.def.shortName, lang) : (roadmap ? roadmap.streamName : 'PCM');
+  return {
+    topTrait: topTrait,
+    topTraitPct: pctMap[topTrait] || 0,
+    topMatchName: topMatchName,
+    altMatchName: altMatch ? loc(altMatch.def.shortName, lang) : ''
+  };
+}
+
+function resolveWeeklyContext(profile, matchResult, roadmap, deadlines, lang, variantOffset, L) {
+  const meta = resolveWeeklyMatchMeta(matchResult, roadmap, lang);
   const weakest = findWeakestCoreMark(matchResult.marks || {}, lang);
+  const firstOpp = EXAMPLE_OPPORTUNITIES[0];
+  const firstDeadline = (deadlines || [])[0];
+  const doneMap = (profile && profile.roadmapDone) || {};
 
   return {
     lang: lang,
-    topTrait: topTrait,
-    topTraitPct: quiz && quiz.pct ? quiz.pct[topTrait] : 0,
-    topMatchName: topMatchName,
-    altMatchName: altMatch ? loc(altMatch.def.shortName, lang) : '',
+    topTrait: meta.topTrait,
+    topTraitPct: meta.topTraitPct,
+    topMatchName: meta.topMatchName,
+    altMatchName: meta.altMatchName,
     altShift: (variantOffset || 0) % 2 === 1,
-    oppItem: EXAMPLE_OPPORTUNITIES[0] ? loc(EXAMPLE_OPPORTUNITIES[0].title, lang) : 'Olympiad / Hackathon',
-    nextExam: (deadlines || [])[0] ? deadlines[0].title : 'Official Admission Portal',
-    nextRoadmapStep: findNextRoadmapStep(roadmap, (profile && profile.roadmapDone) || {}),
-    bridgeAction: buildWeeklyBridgeAction(weakest, topMatchName, L),
-    buildAction: buildWeeklyTraitAction(topTrait, L)
+    oppItem: firstOpp ? loc(firstOpp.title, lang) : 'Olympiad / Hackathon',
+    nextExam: firstDeadline ? firstDeadline.title : 'Official Admission Portal',
+    nextRoadmapStep: findNextRoadmapStep(roadmap, doneMap),
+    bridgeAction: buildWeeklyBridgeAction(weakest, meta.topMatchName, L),
+    buildAction: buildWeeklyTraitAction(meta.topTrait, L)
   };
 }
 
