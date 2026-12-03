@@ -202,18 +202,7 @@ function computeMemoKey(p, view) {
 const ROADMAP_VIEWS = new Set(['dashboard', 'roadmap', 'chat', 'parent']);
 const DEADLINE_VIEWS = new Set(['dashboard', 'deadlines', 'chat']);
 
-function getComputed(viewOverride) {
-  const p = state.profile;
-  const view = viewOverride || state.view;
-  const key = computeMemoKey(p, view);
-  if (computedMemo.key === key && computedMemo.value) {
-    return computedMemo.value;
-  }
-
-  const lang = p.language || 'en';
-  const matchResult = computeStreamMatches(p, lang);
-  const activeStreamId = p.chosenStream || (matchResult.matches[0] ? matchResult.matches[0].id : 'pcm');
-
+function buildComputedValue(p, view, matchResult, activeStreamId, lang) {
   const roadmap = ROADMAP_VIEWS.has(view) ? getRoadmap(p, activeStreamId, lang) : null;
   const deadlines = DEADLINE_VIEWS.has(view) ? getDeadlines(p, activeStreamId, lang) : null;
   const opportunities = view === 'deadlines' || view === 'opportunities' ? getOpportunities(p, activeStreamId, lang) : null;
@@ -221,11 +210,10 @@ function getComputed(viewOverride) {
   const weeklyPlan = isDashReady ? getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant) : null;
   const nextSteps = isDashReady ? getNextSteps(p, matchResult, lang) : null;
   const parentSummary = view === 'parent' && matchResult.hasEnoughData ? getParentSummary(p, matchResult, roadmap, lang) : null;
-
   const totalRoadmapSteps = roadmap ? roadmap.totalSteps : 0;
   const doneRoadmapSteps = view === 'dashboard' && roadmap ? Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone)) : 0;
 
-  const value = {
+  return {
     lang: lang,
     matchResult: matchResult,
     activeStreamId: activeStreamId,
@@ -238,6 +226,21 @@ function getComputed(viewOverride) {
     totalRoadmapSteps: totalRoadmapSteps,
     doneRoadmapSteps: doneRoadmapSteps
   };
+}
+
+function getComputed(viewOverride) {
+  const p = state.profile;
+  const view = viewOverride || state.view;
+  const key = computeMemoKey(p, view);
+  if (computedMemo.key === key && computedMemo.value) {
+    return computedMemo.value;
+  }
+
+  const lang = p.language || 'en';
+  const matchResult = computeStreamMatches(p, lang);
+  const activeStreamId = p.chosenStream || (matchResult.matches[0] ? matchResult.matches[0].id : 'pcm');
+  const value = buildComputedValue(p, view, matchResult, activeStreamId, lang);
+
   computedMemo = { key: key, value: value };
   return value;
 }
@@ -406,6 +409,19 @@ function showChatAlert(msg) {
   }
 }
 
+function validateChatSend(trimmed, lang, now) {
+  if (trimmed.length > MAX_CHAT_INPUT_CHARS) {
+    showChatAlert(t(lang, 'chatTooLongMsg'));
+    return false;
+  }
+  if (state.lastChatSendAt && now - state.lastChatSendAt < CHAT_COOLDOWN_MS) {
+    showChatAlert(t(lang, 'chatCooldownMsg'));
+    return false;
+  }
+  showChatAlert('');
+  return true;
+}
+
 async function processChatQuestion(rawQuestion, forceOffline) {
   const trimmed = (rawQuestion || '').trim();
   if (!trimmed || state.isChatBusy) return;
@@ -413,18 +429,8 @@ async function processChatQuestion(rawQuestion, forceOffline) {
 
   const fresh = getComputed('chat');
   const lang = fresh.lang;
-
-  if (trimmed.length > MAX_CHAT_INPUT_CHARS) {
-    showChatAlert(t(lang, 'chatTooLongMsg'));
-    return;
-  }
-
   const now = Date.now();
-  if (state.lastChatSendAt && (now - state.lastChatSendAt) < CHAT_COOLDOWN_MS) {
-    showChatAlert(t(lang, 'chatCooldownMsg'));
-    return;
-  }
-  showChatAlert('');
+  if (!validateChatSend(trimmed, lang, now)) return;
 
   const clean = trimmed.slice(0, MAX_CHAT_INPUT_CHARS);
 
@@ -828,6 +834,23 @@ function handleChatAndMiscClick(target) {
   if (target.closest('#printSummaryBtn')) window.print();
 }
 
+function handleMarkNumberInput(main, target) {
+  const id = target.getAttribute('data-num-mark');
+  const raw = target.value.trim();
+  const wasExample = state.profile.isExample;
+  markCustomEdited();
+  if (raw === '') {
+    state.profile.marks[id] = '';
+  } else {
+    const clamped = Math.max(0, Math.min(100, Number(raw)));
+    state.profile.marks[id] = Number.isNaN(clamped) ? '' : Math.round(clamped);
+    const slider = /** @type {HTMLInputElement|null} */ (main.querySelector('[data-range-mark="' + id + '"]'));
+    if (slider && state.profile.marks[id] !== '') slider.value = String(state.profile.marks[id]);
+  }
+  saveState(true, false);
+  if (wasExample) renderStatusBanner(getComputed('profile'));
+}
+
 function handleMainInput(main, target) {
   if (target.id === 'liveMathsSlider' || target.id === 'liveSciSlider') { handleLiveSandboxSlider(target); return; }
   if (target.id === 'chatInput') {
@@ -855,20 +878,7 @@ function handleMainInput(main, target) {
     return;
   }
   if (target.hasAttribute('data-num-mark')) {
-    const id = target.getAttribute('data-num-mark');
-    const raw = target.value.trim();
-    const wasExample = state.profile.isExample;
-    markCustomEdited();
-    if (raw === '') {
-      state.profile.marks[id] = '';
-    } else {
-      const clamped = Math.max(0, Math.min(100, Number(raw)));
-      state.profile.marks[id] = Number.isNaN(clamped) ? '' : Math.round(clamped);
-      const slider = /** @type {HTMLInputElement|null} */ (main.querySelector('[data-range-mark="' + id + '"]'));
-      if (slider && state.profile.marks[id] !== '') slider.value = String(state.profile.marks[id]);
-    }
-    saveState(true, false);
-    if (wasExample) renderStatusBanner(getComputed('profile'));
+    handleMarkNumberInput(main, target);
   }
 }
 

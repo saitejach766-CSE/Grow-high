@@ -246,64 +246,32 @@ export function buildGeminiContents(question, chatHistory) {
    * @param {Array<object>=} chatHistory
    * @returns {string}
    */
-export function generateCompanionReply(question, profile, matchResult, roadmap, deadlines, lang, chatHistory) {
-    const q = (question || '').trim().toLowerCase();
-    const m = matchResult.marks;
-    const quiz = matchResult.quiz;
-    const matches = matchResult.matches;
-    const top1 = matches[0];
-    const top2 = matches[1];
-    const st = getStateObj(profile.state);
-    const tPct = quiz.pct;
+function resolveFollowUpBanner(chatHistory, question, q, flags, L) {
+  const hasExplicitIntent = Object.keys(flags).some(function (k) { return flags[k]; });
+  const isFollowUpCue = /^(why|how|what about|what next|and |more|explain|which one|which |start|when|cost|fee|dates|deadline|it|that|them)/i.test(q) ||
+    /\b(it|that|them|this option|second one|next step)\b/i.test(q) ||
+    /क्यों|कैसे|कितना|आगे|ఎలా|ఎందుకు|ఏంటి|ஏன்|எப்படி/.test(question || '');
+  const priorCtx = findPriorMemoryContext(chatHistory, question);
+  if (!priorCtx || (hasExplicitIntent && !isFollowUpCue)) return '';
+  if (!hasExplicitIntent) {
+    Object.keys(priorCtx.flags).forEach(function (k) {
+      if (priorCtx.flags[k]) flags[k] = true;
+    });
+  }
+  const prevSnippet = priorCtx.previousQuestion.slice(0, 64) + (priorCtx.previousQuestion.length > 64 ? '…' : '');
+  return L(
+    '[Follow-up connected to your earlier question: "' + prevSnippet + '"]\n\n',
+    '[आपके पिछले सवाल से जुड़ा उत्तर: "' + prevSnippet + '"]\n\n',
+    '[మీ మునుపటి ప్రశ్నకు కొనసాగింపు: "' + prevSnippet + '"]\n\n',
+    '[உங்கள் முந்தைய கேள்வியின் தொடர்ச்சி: "' + prevSnippet + '"]\n\n'
+  );
+}
 
-    const L = function (en, hi, te, ta) {
-      return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
-    };
-
-    if (!matchResult.hasEnoughData) {
-      return L(
-        'I need at least 3 subject marks (or 3 quiz answers) in your Profile first so I do not give generic advice. Fill your Class 10 marks or load the example student, then ask me again!',
-        'बिना आपके अंक देखे मैं सामान्य सलाह नहीं देना चाहता। पहले प्रोफ़ाइल में कम से कम 3 विषयों के अंक भरें या उदाहरण लोड करें, फिर पूछें!',
-        'మీ మార్కులు చూడకుండా సాధారణ సలహా ఇవ్వలేను. ముందుగా ప్రొఫైల్‌లో కనీసం 3 మార్కులు నమోదు చేయండి లేదా ఉదాహరణ లోడ్ చేయండి!',
-        'உங்கள் மதிப்பெண்களைப் பார்க்காமல் பொதுவான பதில் சொல்ல விரும்பவில்லை. முதலில் சுயவிவரத்தில் குறைந்தது 3 மதிப்பெண்களை உள்ளிடுங்கள்!'
-      );
-    }
-
-    const maths = m.maths !== null ? m.maths : '-';
-    const sci = m.science !== null ? m.science : '-';
-    const eng = m.english !== null ? m.english : '-';
-    const comp = m.computer !== null ? m.computer : '-';
-    const pcmMatch = matchResult.matchById ? matchResult.matchById.get('pcm') : null;
-    const polyMatch = matchResult.matchById ? matchResult.matchById.get('polytechnic') : null;
-
-    const flags = detectIntentFlags(question);
-    const hasExplicitIntent = Object.keys(flags).some(function (k) { return flags[k]; });
-    const isFollowUpCue = /^(why|how|what about|what next|and |more|explain|which one|which |start|when|cost|fee|dates|deadline|it|that|them)/i.test(q) ||
-      /\b(it|that|them|this option|second one|next step)\b/i.test(q) ||
-      /क्यों|कैसे|कितना|आगे|ఎలా|ఎందుకు|ఏంటి|ஏன்|எப்படி/.test(question || '');
-
-    const priorCtx = findPriorMemoryContext(chatHistory, question);
-    let followUpBanner = '';
-
-    // Conversation Memory: anchor ambiguous/short follow-ups to the previous turn's topic
-    if (priorCtx && (!hasExplicitIntent || isFollowUpCue)) {
-      if (!hasExplicitIntent) {
-        Object.keys(priorCtx.flags).forEach(function (k) {
-          if (priorCtx.flags[k]) flags[k] = true;
-        });
-      }
-      const prevSnippet = priorCtx.previousQuestion.slice(0, 64) + (priorCtx.previousQuestion.length > 64 ? '…' : '');
-      followUpBanner = L(
-        '[Follow-up connected to your earlier question: "' + prevSnippet + '"]\n\n',
-        '[आपके पिछले सवाल से जुड़ा उत्तर: "' + prevSnippet + '"]\n\n',
-        '[మీ మునుపటి ప్రశ్నకు కొనసాగింపు: "' + prevSnippet + '"]\n\n',
-        '[உங்கள் முந்தைய கேள்வியின் தொடர்ச்சி: "' + prevSnippet + '"]\n\n'
-      );
-    }
-
+function buildPlanOppCompareReply(flags, ctx) {
+  const { profile, matchResult, roadmap, deadlines, lang, L, st, top1, top2, m, quiz, maths, sci, eng, comp, pcmMatch, polyMatch } = ctx;
     if (flags.isPlan) {
       const planBlocks = getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang);
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'Here is your proactive 7-day micro-plan built from your ' + roadmap.streamName + ' roadmap & deadlines:\n\n' +
         planBlocks.map(function (b) { return '• ' + b.days + ' (' + b.focus + '): ' + b.action; }).join('\n') +
         '\n\nYou can also tick these off directly on the Home dashboard!',
@@ -334,7 +302,7 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
             'మీ ప్రధాన ఆసక్తి (' + traitLabel(quiz.sortedTraits[0], lang) + ') ప్రకారం దరఖాస్తు చేసే ముందు 1 చిన్న ప్రాజెక్ట్ సిద్ధం చేయండి.',
             'உங்கள் முக்கிய ஆர்வத்திற்கு ஏற்ப (' + traitLabel(quiz.sortedTraits[0], lang) + ') 1 சிறிய ப்ராஜெக்ட்டுடன் விண்ணப்பிக்கவும்.');
 
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'Matched Class 10–12 Hackathons & Internships for your profile (' + loc(st.name, lang) + ', Stream: ' + roadmap.streamName + '):\n\n' +
         oppLines + '\n\n• Strategy: ' + stayNote + '\n• Filter the Deadlines tab by "Hackathons & Internships" to track prep windows and check official portals.',
         'आपकी प्रोफ़ाइल (' + loc(st.name, lang) + ', ' + roadmap.streamName + ') के लिए उपयुक्त हैकाथॉन और इंटर्नशिप:\n\n' +
@@ -347,7 +315,7 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
     }
 
     if (flags.isCompare) {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'Side-by-side comparison for your profile (Maths ' + maths + ', Science ' + sci + ', English ' + eng + ', Budget: ' + profile.budget + '):\n\n' +
         '• #1 Right now: ' + loc(top1.def.shortName, lang) + ' — ' + top1.whyThis + '\n' +
         '• #2 Alternative: ' + loc(top2.def.shortName, lang) + ' — ' + top2.whyThis + '\n' +
@@ -367,8 +335,14 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
       );
     }
 
+
+  return '';
+}
+
+function buildSkillSubjectNdaReply(flags, ctx) {
+  const { L, profile, st, maths, sci, comp, tPct, m, quiz } = ctx;
     if (flags.isCodingTech) {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'Great question about coding, AI & tech! With your Computer mark (' + comp + '), Maths (' + maths + '), and ' + tPct.technology + '% Technology interest:\n' +
         '• You do NOT need expensive coaching to start coding — start free with Python basics, logic puzzles, and small HTML/JS projects.\n' +
         '• Stream reality: PCM + Computer Science leads to B.Tech/BCA/B.Sc CS, while Polytechnic CS/IT is a lower-cost hands-on route after Class 10. Even Commerce + IP/Applied Maths works for Data & FinTech.\n' +
@@ -386,7 +360,7 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
     }
 
     if (flags.isSubjectHelp) {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'About subject difficulty & study habits (your marks: Maths ' + maths + ', Science ' + sci + ', English ' + eng + '):\n' +
         '1. Class 11 feels 2x deeper than Class 10 at first — that is normal for almost everyone in the first 3 months.\n' +
         '2. Do NOT just re-read textbooks passively. Use a 25-min timer: read 1 concept, close the book, solve 3 NCERT examples from memory, and write mistakes in an error notebook.\n' +
@@ -407,7 +381,7 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
     }
 
     if (flags.isNdaDesign) {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'For NDA / Architecture (NATA) / Design (NID/UCEED) based on your profile:\n' +
         '• UPSC NDA: Air Force & Navy require PCM in Class 12; Army wing is open to any stream. Focus on Maths speed + General Ability + fitness.\n' +
         '• NATA (Architecture): Requires PCM in Class 12 + spatial sketching aptitude.\n' +
@@ -423,6 +397,12 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
       );
     }
 
+
+  return '';
+}
+
+function buildStreamFamilyDeadlineReply(flags, ctx) {
+  const { profile, roadmap, st, lang, L, maths, sci, eng, comp, m, quiz, tPct, top1, pcmMatch, polyMatch, deadlines } = ctx;
     if (flags.isMpc) {
       const mOk = m.maths !== null && m.maths >= 70;
       const sOk = m.science !== null && m.science >= 65;
@@ -446,11 +426,11 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
             'నిజాయితీగా చెబుతున్నా: "అందరూ అంటున్నారు" అని MPC తీసుకోకండి. మీ మార్కులు (గణితం ' + maths + ', సైన్స్ ' + sci + ', కంప్యూటర్ ' + comp + ') మరియు ఆసక్తి (టెక్ ' + tPct.technology + '%, ప్రాక్టికల్ ' + tPct.handsOn + '%) చూస్తే ' + gapTextTe + '. నేరుగా MPC కష్టమవ్వచ్చు.\n\nమంచి మార్గాలు: (1) ముందు 4 వారాలు బేసిక్స్ సరిచేయండి, లేదా (2) ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' పరిశీలించండి.',
             'நேர்மையான பதில்: "எல்லாரும் சொல்கிறார்கள்" என்பதற்காக MPC எடுக்காதீர்கள். உங்கள் மதிப்பெண்கள் (கணிதம் ' + maths + ', அறிவியல் ' + sci + ') அடிப்படையில் ' + gapTextTa + '. முதலில் 4 வாரம் அடிப்படைகளைச் சரிசெய்யுங்கள் அல்லது ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' பாருங்கள்.'
           );
-      return followUpBanner + verdict + (pcmMatch && pcmMatch.conflict ? '\n\n' + L('Conflict flagged: ', 'सावधानी: ', 'గమనిక: ', 'கவனம்: ') + pcmMatch.conflict.flag : '');
+      return ctx.followUpBanner + verdict + (pcmMatch && pcmMatch.conflict ? '\n\n' + L('Conflict flagged: ', 'सावधानी: ', 'గమనిక: ', 'கவனம்: ') + pcmMatch.conflict.flag : '');
     }
 
     if (flags.isMedical) {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'Honest take on PCB / NEET: Your Class 10 Science is ' + sci + ' and Science interest is ' + tPct.science + '%. ' +
         (m.science !== null && m.science >= 70 && tPct.science >= 55
           ? 'You have a reasonable base for PCB, BUT remember government MBBS seats are fiercely competitive and private medical fees do not fit a ' + profile.budget + ' budget.'
@@ -463,7 +443,7 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
     }
 
     if (flags.isParent) {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'Parents usually push for Science/MPC out of safety — they want you financially secure, not stressed. Do NOT argue only with feelings; show them your numbers:\n' +
         '1. Point to your Top Match (' + loc(top1.def.shortName, lang) + '): ' + top1.whyThis + '\n' +
         '2. Show them your 2-Year Roadmap & Backup Route (' + roadmap.backup + ') so they see there is a clear job/degree path.\n' +
@@ -484,7 +464,7 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
     }
 
     if (flags.isPolyIti) {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'Polytechnic & ITI are smart, practical choices — NOT "second-class" options, especially with your ' + tPct.handsOn + '% Hands-on & ' + tPct.technology + '% Technology scores and ' + profile.budget + ' budget.\n' +
         '• Polytechnic (' + st.polyExam + ', 3 yrs): Great if you want Govt-subsidised engineering labs right after Class 10 and still keep B.Tech 2nd-year lateral entry open.\n' +
         '• ITI + NAPS (1–2 yrs): Best if you want fast local earning and hands-on trade mastery, though jumping to a university degree later needs a bridge (like NIOS 12th).\n' +
@@ -502,7 +482,7 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
     }
 
     if (flags.isCommerceArts) {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'Commerce & Humanities are strong strategic paths when matched to real strengths — your Business score is ' + tPct.business + '% and Creative score is ' + tPct.creative + '%, with English ' + eng + ' & Maths ' + maths + '.\n' +
         '• Honest trade-off for Commerce: Keep Core or Applied Maths in Class 11–12 if you can, or top Economics/Analytics courses close.\n' +
         '• Honest trade-off for Humanities: Social stigma exists at home, so anchor it immediately to a clear target like CLAT (Law), NID/UCEED (Design), or CUET Economics/Psychology.',
@@ -521,7 +501,7 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
     if (flags.isDeadlineBudget) {
       const schol = deadlines.filter(function (d) { return d.type === 'scholarship'; });
       const scholNames = schol.length ? schol.map(function (s) { return s.title; }).join('; ') : st.scholarship;
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'For ' + loc(st.name, lang) + ' (' + profile.board + ') with ' + profile.budget + ' budget & away-from-home = ' + profile.awayFromHome + ':\n' +
         '• Priority funding to check: ' + scholNames + '. Keep Aadhaar, income & domicile documents ready by May–Jul.\n' +
         '• Reminder: Always confirm exact deadlines on the official portal — dates listed here are typical preparation guides, never guarantees.',
@@ -537,10 +517,16 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
       );
     }
 
+
+  return '';
+}
+
+function buildDefaultCompanionReply(ctx) {
+  const { question, q, profile, matchResult, roadmap, deadlines, lang, L, st, maths, sci, eng, quiz, top1, top2 } = ctx;
     // Dynamic custom-topic response + profile connection
     const customTopic = extractTopicPhrase(question);
     if (customTopic && q !== 'overview') {
-      return followUpBanner + L(
+      return ctx.followUpBanner + L(
         'About "' + customTopic + '" — connected to your Class 10 profile (Maths ' + maths + ', Science ' + sci + ', English ' + eng + ', Top signal: ' + traitLabel(quiz.sortedTraits[0], lang) + ' ' + quiz.pct[quiz.sortedTraits[0]] + '%):\n\n' +
         '• How to approach it right now: Start with a 20-minute beginner overview before buying any paid course. Your current #1 stream fit is ' + loc(top1.def.shortName, lang) + ' (' + top1.whyThis + ').\n' +
         '• Honest check: Check whether "' + customTopic + '" needs Maths/Physics comfort or strong English/communication, and try a related student hackathon or mini-internship project this week.\n' +
@@ -593,7 +579,57 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
     );
   }
 
-  /**
+  
+
+export function generateCompanionReply(question, profile, matchResult, roadmap, deadlines, lang, chatHistory) {
+  const q = (question || '').trim().toLowerCase();
+  const L = function (en, hi, te, ta) {
+    return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
+  };
+
+  if (!matchResult.hasEnoughData) {
+    return L(
+      'I need at least 3 subject marks (or 3 quiz answers) in your Profile first so I do not give generic advice. Fill your Class 10 marks or load the example student, then ask me again!',
+      'बिना आपके अंक देखे मैं सामान्य सलाह नहीं देना चाहता। पहले प्रोफ़ाइल में कम से कम 3 विषयों के अंक भरें या उदाहरण लोड करें, फिर पूछें!',
+      'మీ మార్కులు చూడకుండా సాధారణ సలహా ఇవ్వలేను. ముందుగా ప్రొఫైల్‌లో కనీసం 3 మార్కులు నమోదు చేయండి లేదా ఉదాహరణ లోడ్ చేయండి!',
+      'உங்கள் மதிப்பெண்களைப் பார்க்காமல் பொதுவான பதில் சொல்ல விரும்பவில்லை. முதலில் சுயவிவரத்தில் குறைந்தது 3 மதிப்பெண்களை உள்ளிடுங்கள்!'
+    );
+  }
+
+  const m = matchResult.marks;
+  const flags = detectIntentFlags(question);
+  const ctx = {
+    question: question,
+    q: q,
+    profile: profile,
+    matchResult: matchResult,
+    roadmap: roadmap,
+    deadlines: deadlines,
+    lang: lang,
+    L: L,
+    st: getStateObj(profile.state),
+    m: m,
+    quiz: matchResult.quiz,
+    tPct: matchResult.quiz.pct,
+    top1: matchResult.matches[0],
+    top2: matchResult.matches[1],
+    maths: m.maths !== null ? m.maths : '-',
+    sci: m.science !== null ? m.science : '-',
+    eng: m.english !== null ? m.english : '-',
+    comp: m.computer !== null ? m.computer : '-',
+    pcmMatch: matchResult.matchById ? matchResult.matchById.get('pcm') : null,
+    polyMatch: matchResult.matchById ? matchResult.matchById.get('polytechnic') : null,
+    followUpBanner: resolveFollowUpBanner(chatHistory, question, q, flags, L)
+  };
+
+  return (
+    buildPlanOppCompareReply(flags, ctx) ||
+    buildSkillSubjectNdaReply(flags, ctx) ||
+    buildStreamFamilyDeadlineReply(flags, ctx) ||
+    buildDefaultCompanionReply(ctx)
+  );
+}
+/**
    * Rounds a numeric 0-100 mark into a coarse privacy-preserving band before sending to Live AI.
    * @param {number|null|undefined} mark
    * @returns {string}
@@ -677,20 +713,24 @@ export function buildGeminiSystemPrompt(profile, matchResult, roadmap, deadlines
    * @param {object=} options
    * @returns {Promise<string>}
    */
+function extractAiStudioText(res) {
+  if (typeof res === 'string') return res.trim();
+  if (!res) return '';
+  const direct = res.text;
+  const fromResp = res.response && typeof res.response.text === 'function' ? res.response.text() : '';
+  return String(direct || fromResp || '').trim();
+}
+
 async function tryAiStudioProviders(systemText, contents) {
   const runtimeGlobal = /** @type {any} */ (globalThis);
   try {
     if (runtimeGlobal.aistudio && typeof runtimeGlobal.aistudio.generateContent === 'function') {
-      const res = await runtimeGlobal.aistudio.generateContent({ systemInstruction: systemText, contents: contents });
-      const out = typeof res === 'string'
-        ? res
-        : (res && (res.text || (res.response && typeof res.response.text === 'function' ? res.response.text() : '')));
-      if (out && String(out).trim()) return String(out).trim();
+      const out = extractAiStudioText(await runtimeGlobal.aistudio.generateContent({ systemInstruction: systemText, contents: contents }));
+      if (out) return out;
     }
     if (runtimeGlobal.gemini && typeof runtimeGlobal.gemini.generateContent === 'function') {
-      const res = await runtimeGlobal.gemini.generateContent({ systemInstruction: systemText, contents: contents });
-      const out = typeof res === 'string' ? res : (res && res.text);
-      if (out && String(out).trim()) return String(out).trim();
+      const out = extractAiStudioText(await runtimeGlobal.gemini.generateContent({ systemInstruction: systemText, contents: contents }));
+      if (out) return out;
     }
   } catch (err) {
     // Fall through to next provider
@@ -769,7 +809,7 @@ export async function generateWeeklyPlanLive(profile, matchResult, roadmap, dead
     try {
       const jsonMatch = raw.match(/\[[\s\S]*\]/);
       if (jsonMatch) parsed = JSON.parse(jsonMatch[0]);
-    } catch (e) {}
+    } catch (e) { /* ignore unavailable */ }
 
     let lines = Array.isArray(parsed)
       ? parsed.map(function (x) { return String(x).trim(); }).filter(Boolean)
@@ -834,7 +874,7 @@ export async function detectChromeNanoAvailable() {
         const caps = await withTimeout(runtimeGlobal.ai.languageModel.capabilities(), 1200);
         return caps && (caps.available === 'readily' || caps.available === 'available');
       }
-    } catch (e) {}
+    } catch (e) { /* ignore unavailable */ }
     return false;
   }
 
@@ -883,7 +923,7 @@ export async function askChromeNano(question, profile, matchResult, roadmap, dea
       return String(reply).trim();
     } finally {
       if (session && typeof session.destroy === 'function') {
-        try { session.destroy(); } catch (e) {}
+        try { session.destroy(); } catch (e) { /* ignore destroy */ }
       }
     }
   }

@@ -222,14 +222,14 @@ window.addEventListener('load', async function () {
         const origFetch = window.fetch;
         const origLM = window.LanguageModel;
         window.fetch = async function () { return { ok: false, status: 503 }; };
-        try { window.LanguageModel = undefined; } catch (e) {}
+        try { window.LanguageModel = undefined; } catch (e) { /* ignore read-only */ }
         allowBtn.click();
         for (let t = 0; t < 20; t++) {
           await waitTicks(40);
           if (!document.querySelector('#chatBox .chat-thinking')) break;
         }
         window.fetch = origFetch;
-        try { window.LanguageModel = origLM; } catch (e) {}
+        try { window.LanguageModel = origLM; } catch (e) { /* ignore read-only */ }
         const chatText = document.getElementById('chatBox').textContent;
         assert(chatText.includes('Live AI unavailable, showing offline answer'), 'Failing Gemini call displays visible offline fallback notice');
       }

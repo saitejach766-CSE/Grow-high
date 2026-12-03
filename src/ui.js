@@ -297,6 +297,16 @@ export function renderLandingHtml(lang) {
  * @param {boolean} isPlanBusy Whether Regenerate is currently in flight.
  * @returns {string} HTML string for Dashboard view.
  */
+function resolveDashNextView(c, quiz, profile) {
+  if (!c.matchResult.hasEnoughData) return 'profile';
+  if (!quiz.isComplete) return 'quiz';
+  return profile.chosenStream ? 'roadmap' : 'matches';
+}
+
+function liveMarkOrDefault(val) {
+  return val === '' || val == null ? DEFAULT_LIVE_MARK : Number(val);
+}
+
 export function renderDashboardHtml(profile, c, isPlanBusy, showCompletedWeekly) {
   const lang = c.lang;
   const quiz = c.matchResult.quiz;
@@ -307,14 +317,9 @@ export function renderDashboardHtml(profile, c, isPlanBusy, showCompletedWeekly)
     ? loc(chosenObj.shortName, lang)
     : (topMatch ? loc(topMatch.def.shortName, lang) + ' *' : t(lang, 'notChosenLabel'));
 
-  let nextView = 'profile';
-  if (!c.matchResult.hasEnoughData) nextView = 'profile';
-  else if (!quiz.isComplete) nextView = 'quiz';
-  else if (!profile.chosenStream) nextView = 'matches';
-  else nextView = 'roadmap';
-
-  const mathsVal = profile.marks.maths === '' || profile.marks.maths == null ? DEFAULT_LIVE_MARK : Number(profile.marks.maths);
-  const sciVal = profile.marks.science === '' || profile.marks.science == null ? DEFAULT_LIVE_MARK : Number(profile.marks.science);
+  const nextView = resolveDashNextView(c, quiz, profile);
+  const mathsVal = liveMarkOrDefault(profile.marks.maths);
+  const sciVal = liveMarkOrDefault(profile.marks.science);
   const q12Ans = profile.quizAnswers.q12 || 'a';
 
   let html = '' +
@@ -469,7 +474,6 @@ export function renderProfileHtml(profile, c) {
     const subjName = loc(subj.label, lang);
     const val = profile.marks[subj.id];
     const hasVal = val !== '' && val !== null && val !== undefined;
-    const sliderVal = hasVal ? Number(val) : DEFAULT_SLIDER_MARK;
     const labelId = 'lbl_' + subj.id;
     html += '' +
       '<div class="mark-row">' +

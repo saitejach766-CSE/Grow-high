@@ -11,6 +11,7 @@ import {
   getRoadmap,
   getDeadlines,
   getOpportunities,
+  getNextSteps,
   getWeeklyPlan
 } from '../src/engine.js';
 import {
@@ -447,7 +448,9 @@ test('Phase 2: server security guards (403, 415, 413, 429) in start-server.ps1',
         try {
           const r = await fetch(`http://localhost:${port}/api/status`);
           if (r.ok) break;
-        } catch {}
+        } catch {
+          /* server not ready yet */
+        }
         await new Promise((r) => setTimeout(r, 150));
       }
       const r403 = await fetch(`http://localhost:${port}/api/chat`, {

@@ -509,15 +509,8 @@ export function getStreamObj(streamId) {
     return budget === 'high' ? high : med;
   }
 
-  function computeStreamScores(m, tPct, profile) {
-    const maths = m.maths !== null ? m.maths : avgPair(m.science, m.computer);
-    const science = m.science !== null ? m.science : avgPair(m.maths, m.english);
-    const english = m.english !== null ? m.english : avgPair(m.social, m.lang2);
-    const social = m.social !== null ? m.social : avgPair(m.english, m.lang2);
-    const comp = m.computer !== null ? m.computer : avgPair(m.maths, m.science);
-    const lang2Val = m.lang2 !== null ? m.lang2 : english;
+  function computeAcademicScores(maths, science, english, social, comp, lang2Val, profile, tPct) {
     const homeBonus = profile.awayFromHome === 'no' ? 1 : 0;
-
     return {
       pcm: 0.38 * maths + 0.26 * science + 0.10 * comp + 0.16 * tPct.technology + 0.12 * tPct.science +
         (maths >= 80 && science >= 80 ? 5 : 0) + budgetAdj(profile.budget, -4, 0, 3),
@@ -526,7 +519,13 @@ export function getStreamObj(streamId) {
       commerce: 0.24 * maths + 0.16 * social + 0.16 * english + 0.30 * tPct.business + 0.10 * tPct.technology +
         homeBonus * 3 + (profile.budget === 'low' ? 3 : 2),
       humanities: 0.26 * english + 0.26 * social + 0.06 * lang2Val + 0.28 * tPct.creative + 0.12 * tPct.business +
-        homeBonus * 2 + 2,
+        homeBonus * 2 + 2
+    };
+  }
+
+  function computeVocationalScores(maths, science, comp, profile, tPct) {
+    const homeBonus = profile.awayFromHome === 'no' ? 1 : 0;
+    return {
       polytechnic: 0.20 * maths + 0.14 * science + 0.16 * comp + 0.28 * tPct.handsOn + 0.20 * tPct.technology +
         budgetAdj(profile.budget, 8, 3, -4) + homeBonus * 3 +
         (science < 65 && tPct.technology >= 55 ? 6 : 0) +
@@ -535,6 +534,19 @@ export function getStreamObj(streamId) {
         budgetAdj(profile.budget, 11, 2, -10) + homeBonus * 6 +
         ((maths < 55 || science < 55) && tPct.handsOn >= 45 ? 10 : -4)
     };
+  }
+
+  function computeStreamScores(m, tPct, profile) {
+    const maths = m.maths !== null ? m.maths : avgPair(m.science, m.computer);
+    const science = m.science !== null ? m.science : avgPair(m.maths, m.english);
+    const english = m.english !== null ? m.english : avgPair(m.social, m.lang2);
+    const social = m.social !== null ? m.social : avgPair(m.english, m.lang2);
+    const comp = m.computer !== null ? m.computer : avgPair(m.maths, m.science);
+    const lang2Val = m.lang2 !== null ? m.lang2 : english;
+    return Object.assign(
+      computeAcademicScores(maths, science, english, social, comp, lang2Val, profile, tPct),
+      computeVocationalScores(maths, science, comp, profile, tPct)
+    );
   }
 
   /**
@@ -591,34 +603,39 @@ export function computeStreamMatches(profile, lang) {
    * @param {string} lang
    * @returns {object}
    */
+function buildRoadmapBridgeStep(sId, valid, L) {
+  const hasMathsGap = valid.maths !== null && valid.maths < 60;
+  const hasScienceGap = valid.science !== null && valid.science < 60;
+  const hasEngGap = valid.english !== null && valid.english < 55;
+  if ((sId === 'pcm' || sId === 'polytechnic') && (hasMathsGap || hasScienceGap)) {
+    return L(
+      '4-week bridge: Revise Class 9–10 algebra, trigonometry & motion numericals before full syllabus.',
+      '4-सप्ताह ब्रिज: पूरा सिलेबस शुरू करने से पहले कक्षा 9-10 का बीजगणित, त्रिकोणमिति व गति के सवाल पक्के करें।',
+      '4 వారాల బ్రిడ్జ్: 9-10వ తరగతి ఆల్జీబ్రా, ట్రిగనోమెట్రీ మరియు ఫిజిక్స్ బేసిక్స్ పునశ్చరణ చేయండి.',
+      '4-வாரப் பாலம்: 9-10 கணிதம் மற்றும் இயக்கவியல் கணக்குகளைத் திருப்புதல் செய்யுங்கள்.'
+    );
+  }
+  if (sId === 'humanities' && hasEngGap) {
+    return L(
+      'Daily 15-min reading habit: Read one short editorial & write a 3-line summary.',
+      'रोज़ 15 मिनट रीडिंग: एक छोटा लेख पढ़कर 3 लाइन में सारांश लिखें।',
+      'రోజూ 15 నిమిషాల రీడింగ్: ఒక చిన్న వ్యాసం చదివి 3 లైన్లలో సారాంశం రాయండి.',
+      'தினமும் 15 நிமிட வாசிப்பு: ஒரு சிறிய கட்டுரை படித்து 3 வரிகளில் சுருக்கம் எழுதுங்கள்.'
+    );
+  }
+  return null;
+}
+
 export function getRoadmap(profile, streamId, lang) {
     const st = getStateObj(profile.state);
     const valid = getValidMarks(profile.marks).values;
     const sId = streamId || 'pcm';
-    const hasMathsGap = valid.maths !== null && valid.maths < 60;
-    const hasScienceGap = valid.science !== null && valid.science < 60;
-    const hasEngGap = valid.english !== null && valid.english < 55;
 
     const L = function (en, hi, te, ta) {
       return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
     };
 
-    const bridgeStep = (sId === 'pcm' || sId === 'polytechnic') && (hasMathsGap || hasScienceGap)
-      ? L(
-          '4-week bridge: Revise Class 9–10 algebra, trigonometry & motion numericals before full syllabus.',
-          '4-सप्ताह ब्रिज: पूरा सिलेबस शुरू करने से पहले कक्षा 9-10 का बीजगणित, त्रिकोणमिति व गति के सवाल पक्के करें।',
-          '4 వారాల బ్రిడ్జ్: 9-10వ తరగతి ఆల్జీబ్రా, ట్రిగనోమెట్రీ మరియు ఫిజిక్స్ బేసిక్స్ పునశ్చరణ చేయండి.',
-          '4-வாரப் பாலம்: 9-10 கணிதம் மற்றும் இயக்கவியல் கணக்குகளைத் திருப்புதல் செய்யுங்கள்.'
-        )
-      : (sId === 'humanities' && hasEngGap)
-        ? L(
-            'Daily 15-min reading habit: Read one short editorial & write a 3-line summary.',
-            'रोज़ 15 मिनट रीडिंग: एक छोटा लेख पढ़कर 3 लाइन में सारांश लिखें।',
-            'రోజూ 15 నిమిషాల రీడింగ్: ఒక చిన్న వ్యాసం చదివి 3 లైన్లలో సారాంశం రాయండి.',
-            'தினமும் 15 நிமிட வாசிப்பு: ஒரு சிறிய கட்டுரை படித்து 3 வரிகளில் சுருக்கம் எழுதுங்கள்.'
-          )
-        : null;
-
+    const bridgeStep = buildRoadmapBridgeStep(sId, valid, L);
     let terms = [];
     let exams = [];
 
@@ -903,6 +920,23 @@ export function getDeadlines(profile, streamId, lang) {
    * @param {string} lang
    * @returns {object}
    */
+function buildNextStepsLearnText(weakest, topMatch, lang, L) {
+  if (weakest && weakest.val < 65) {
+    return L(
+      'Foundation gap: ' + weakest.name + ' (' + weakest.val + '/100). Daily 25-min plan: 10 mins Class 10 concept review + 3 solved examples + 2 timed practice questions.',
+      'आधार सुधार: ' + weakest.name + ' (' + weakest.val + '/100)। रोज़ 25 मिनट योजना: 10 मिनट बेसिक दोहराव + 3 हल किए उदाहरण + 2 अभ्यास सवाल।',
+      'పునాది మెరుగుదల: ' + weakest.name + ' (' + weakest.val + '/100). రోజూ 25 నిమిషాల ప్లాన్: 10 నిమిషాలు కాన్సెప్ట్ + 3 ఉదాహరణలు + 2 అభ్యాస ప్రశ్నలు.',
+      'அடிப்படைச் சீரமைப்பு: ' + weakest.name + ' (' + weakest.val + '/100). தினமும் 25 நிமிடத் திட்டம்: 10 நிமிடம் கருத்து + 3 உதாரணம் + 2 பயிற்சி வினாக்கள்.'
+    );
+  }
+  return L(
+    'Strong base! Spend 20 mins daily previewing Class 11 / Diploma Term 1 intro chapters for ' + (topMatch ? loc(topMatch.def.shortName, lang) : 'your stream') + ' on DIKSHA / NCERT.',
+    'आपका आधार मजबूत है! रोज़ 20 मिनट DIKSHA / NCERT से कक्षा 11 / डिप्लोमा के शुरुआती पाठ देखें।',
+    'మీ పునాది బలంగా ఉంది! రోజూ 20 నిమిషాలు DIKSHA / NCERT ద్వారా తదుపరి టర్మ్ పాఠాలు చూడండి.',
+    'உங்கள் அடிப்படை வலுவானது! தினமும் 20 நிமிடங்கள் DIKSHA / NCERT-இல் அடுத்த நிலைப் பாடங்களைப் பாருங்கள்.'
+  );
+}
+
 export function getNextSteps(profile, matchResult, lang) {
     const m = matchResult.marks;
     const quiz = matchResult.quiz;
@@ -914,25 +948,8 @@ export function getNextSteps(profile, matchResult, lang) {
       return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
     };
 
-    // 1. Learn & Upskill: lowest core mark
     const weakest = findWeakestCoreMark(m, lang);
-    let learnText = '';
-    if (weakest && weakest.val < 65) {
-      learnText = L(
-        'Foundation gap: ' + weakest.name + ' (' + weakest.val + '/100). Daily 25-min plan: 10 mins Class 10 concept review + 3 solved examples + 2 timed practice questions.',
-        'आधार सुधार: ' + weakest.name + ' (' + weakest.val + '/100)। रोज़ 25 मिनट योजना: 10 मिनट बेसिक दोहराव + 3 हल किए उदाहरण + 2 अभ्यास सवाल।',
-        'పునాది మెరుగుదల: ' + weakest.name + ' (' + weakest.val + '/100). రోజూ 25 నిమిషాల ప్లాన్: 10 నిమిషాలు కాన్సెప్ట్ + 3 ఉదాహరణలు + 2 అభ్యాస ప్రశ్నలు.',
-        'அடிப்படைச் சீரமைப்பு: ' + weakest.name + ' (' + weakest.val + '/100). தினமும் 25 நிமிடத் திட்டம்: 10 நிமிடம் கருத்து + 3 உதாரணம் + 2 பயிற்சி வினாக்கள்.'
-      );
-    } else {
-      learnText = L(
-        'Strong base! Spend 20 mins daily previewing Class 11 / Diploma Term 1 intro chapters for ' + (topMatch ? loc(topMatch.def.shortName, lang) : 'your stream') + ' on DIKSHA / NCERT.',
-        'आपका आधार मजबूत है! रोज़ 20 मिनट DIKSHA / NCERT से कक्षा 11 / डिप्लोमा के शुरुआती पाठ देखें।',
-        'మీ పునాది బలంగా ఉంది! రోజూ 20 నిమిషాలు DIKSHA / NCERT ద్వారా తదుపరి టర్మ్ పాఠాలు చూడండి.',
-        'உங்கள் அடிப்படை வலுவானது! தினமும் 20 நிமிடங்கள் DIKSHA / NCERT-இல் அடுத்த நிலைப் பாடங்களைப் பாருங்கள்.'
-      );
-    }
-
+    const learnText = buildNextStepsLearnText(weakest, topMatch, lang, L);
     // 2. Build & Showcase: starter project matched to topTrait
     const projectByTrait = {
       technology: L(
@@ -1046,6 +1063,62 @@ function buildWeeklyBridgeAction(weakest, topMatchName, L) {
   );
 }
 
+function buildWeeklyAction4(altShift, altMatchName, topMatchName, oppItem, L) {
+  if (altShift && altMatchName) {
+    return L(
+      'Compare syllabus load of ' + topMatchName + ' vs ' + altMatchName + ' and shortlist 1 entry from Opportunities.',
+      topMatchName + ' और ' + altMatchName + ' के सिलेबस की तुलना करें और 1 अवसर चुनें।',
+      topMatchName + ' మరియు ' + altMatchName + ' సిలబస్ పోల్చి 1 అవకాశం చూడండి.',
+      topMatchName + ' மற்றும் ' + altMatchName + ' பாடத்திட்டத்தை ஒப்பிடுங்கள்.'
+    );
+  }
+  return L(
+    'Explore "' + oppItem + '" on the Opportunities tab and verify details on the official site.',
+    '"अवसर" टैब में "' + oppItem + '" देखें और आधिकारिक वेबसाइट पर जांचें।',
+    '"అవకాశాలు" ట్యాబ్‌లో "' + oppItem + '" వివరాలు అధికారిక సైట్‌లో చూడండి.',
+    '"வாய்ப்புகள்" பிரிவில் "' + oppItem + '" விவரங்களை அதிகாரப்பூர்வ தளத்தில் பாருங்கள்.'
+  );
+}
+
+function buildWeeklyItems(ctx, L) {
+  return [
+    {
+      id: 'w_0',
+      days: L('Action 1', 'कदम 1', 'చర్య 1', 'படி 1'),
+      focus: L('Academic Bridge', 'विषय सुधार', 'పునాది బలం', 'அடிப்படைப் பயிற்சி'),
+      action: ctx.bridgeAction
+    },
+    {
+      id: 'w_1',
+      days: L('Action 2', 'कदम 2', 'చర్య 2', 'படி 2'),
+      focus: L('Next Roadmap Step', 'अगला रोडमैप कदम', 'తదుపరి రోడ్‌మ్యాప్', 'அடுத்த வழித்தடப் படி'),
+      action: ctx.nextRoadmapStep || L('Complete Term 1 step 1 in Roadmap.', 'रोडमैप का पहला कदम पूरा करें।', 'రోడ్‌మ్యాప్ మొదటి అడుగు పూర్తి చేయండి.', 'வழித்தட முதல் படியை முடியுங்கள்.')
+    },
+    {
+      id: 'w_2',
+      days: L('Action 3', 'कदम 3', 'చర్య 3', 'படி 3'),
+      focus: L('Build & Hackathon', 'प्रोजेक्ट व हैकाथॉन', 'ప్రాజెక్ట్ & హ్యాకథాన్', 'ப்ராஜெக்ட் & ஹேக்கத்தான்') + ' (' + traitLabel(ctx.topTrait, ctx.lang) + ' ' + ctx.topTraitPct + '%)',
+      action: ctx.buildAction
+    },
+    {
+      id: 'w_3',
+      days: L('Action 4', 'कदम 4', 'చర్య 4', 'படி 4'),
+      focus: L('Opportunities & Match Check', 'अवसर व मिलान जांच', 'అవకాశాలు & పోలిక', 'வாய்ப்புகள் & ஒப்பீடு'),
+      action: buildWeeklyAction4(ctx.altShift, ctx.altMatchName, ctx.topMatchName, ctx.oppItem, L)
+    },
+    {
+      id: 'w_4',
+      days: L('Action 5', 'कदम 5', 'చర్య 5', 'படி 5'),
+      focus: L('Portal Verify & Family Sync', 'पोर्टल जांच व परिवार चर्चा', 'పోర్టల్ తనిఖీ & చర్చ', 'தளம் சரிபார்ப்பு & குடும்பம்'),
+      action: L(
+        'Verify "' + ctx.nextExam + '" on the official website and discuss 1 talking point from the Parents tab at home.',
+        'आधिकारिक पोर्टल पर "' + ctx.nextExam + '" जांचें और माता-पिता टैब के 1 बिंदु पर बात करें।',
+        'అధికారిక సైట్‌లో "' + ctx.nextExam + '" చూసి పేరెంట్స్ ట్యాబ్ అంశాన్ని ఇంట్లో చర్చించండి.',
+        'அதிகாரப்பூர்வ தளத்தில் "' + ctx.nextExam + '" சரிபார்த்து பெற்றோர் பிரிவில் பேசவும்.'
+      )
+    }
+  ];
+}
 export function getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang, variantOffset) {
     const L = function (en, hi, te, ta) {
       return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
@@ -1074,52 +1147,19 @@ export function getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang, va
       creative: L('Design a 4-slide visual explainer or UI sketch for a student hackathon submission.', 'किसी स्कूल हैकाथॉन या पोर्टफोलियो के लिए 4-स्लाइड विजुअल डिज़ाइन बनाएं।', 'స్టూడెంట్ హ్యాకథాన్ కోసం 4-స్లైడ్ విజువల్ లేదా UI స్కెచ్ గీయండి.', 'மாணவர் ஹேக்கத்தானுக்காக 4-பக்க வடிவமைப்பு அல்லது UI வரைபடம் உருவாக்குங்கள்.'),
       handsOn: L('Assemble a small safe hardware/LED circuit or document 1 repair with photos.', 'अपने पोर्टफोलियो के लिए 1 प्रैक्टिकल रिपेयर या सर्किट की फोटो लॉग बनाएं।', 'పోర్ట్‌ఫోలియో కోసం 1 ప్రాక్టికల్ సర్క్యూట్ లేదా రిపేర్ ఫోటో లాగ్ చేయండి.', 'தொகுப்பிற்காக 1 செய்முறை வேலை அல்லது சர்க்யூட்டைப் படம்பிடியுங்கள்.')
     };
-    const rawItems = [
-      {
-        id: 'w_0',
-        days: L('Action 1', 'कदम 1', 'చర్య 1', 'படி 1'),
-        focus: L('Academic Bridge', 'विषय सुधार', 'పునాది బలం', 'அடிப்படைப் பயிற்சி'),
-        action: bridgeAction
-      },
-      {
-        id: 'w_1',
-        days: L('Action 2', 'कदम 2', 'చర్య 2', 'படி 2'),
-        focus: L('Next Roadmap Step', 'अगला रोडमैप कदम', 'తదుపరి రోడ్‌మ్యాప్', 'அடுத்த வழித்தடப் படி'),
-        action: nextRoadmapStep || L('Complete Term 1 step 1 in Roadmap.', 'रोडमैप का पहला कदम पूरा करें।', 'రోడ్‌మ్యాప్ మొదటి అడుగు పూర్తి చేయండి.', 'வழித்தட முதல் படியை முடியுங்கள்.')
-      },
-      {
-        id: 'w_2',
-        days: L('Action 3', 'कदम 3', 'చర్య 3', 'படி 3'),
-        focus: L('Build & Hackathon', 'प्रोजेक्ट व हैकाथॉन', 'ప్రాజెక్ట్ & హ్యాకథాన్', 'ப்ராஜெக்ட் & ஹேக்கத்தான்') + ' (' + traitLabel(topTrait, lang) + ' ' + topTraitPct + '%)',
-        action: buildByTrait[topTrait] || buildByTrait.technology
-      },
-      {
-        id: 'w_3',
-        days: L('Action 4', 'कदम 4', 'చర్య 4', 'படி 4'),
-        focus: L('Opportunities & Match Check', 'अवसर व मिलान जांच', 'అవకాశాలు & పోలిక', 'வாய்ப்புகள் & ஒப்பீடு'),
-        action: altShift && altMatchName
-          ? L('Compare syllabus load of ' + topMatchName + ' vs ' + altMatchName + ' and shortlist 1 entry from Opportunities.',
-              topMatchName + ' और ' + altMatchName + ' के सिलेबस की तुलना करें और 1 अवसर चुनें।',
-              topMatchName + ' మరియు ' + altMatchName + ' సిలబస్ పోల్చి 1 అవకాశం చూడండి.',
-              topMatchName + ' மற்றும் ' + altMatchName + ' பாடத்திட்டத்தை ஒப்பிடுங்கள்.')
-          : L('Explore "' + oppItem + '" on the Opportunities tab and verify details on the official site.',
-              '"अवसर" टैब में "' + oppItem + '" देखें और आधिकारिक वेबसाइट पर जांचें।',
-              '"అవకాశాలు" ట్యాబ్‌లో "' + oppItem + '" వివరాలు అధికారిక సైట్‌లో చూడండి.',
-              '"வாய்ப்புகள்" பிரிவில் "' + oppItem + '" விவரங்களை அதிகாரப்பூர்வ தளத்தில் பாருங்கள்.')
-      },
-      {
-        id: 'w_4',
-        days: L('Action 5', 'कदम 5', 'చర్య 5', 'படி 5'),
-        focus: L('Portal Verify & Family Sync', 'पोर्टल जांच व परिवार चर्चा', 'పోర్టల్ తనిఖీ & చర్చ', 'தளம் சரிபார்ப்பு & குடும்பம்'),
-        action: L(
-          'Verify "' + nextExam + '" on the official website and discuss 1 talking point from the Parents tab at home.',
-          'आधिकारिक पोर्टल पर "' + nextExam + '" जांचें और माता-पिता टैब के 1 बिंदु पर बात करें।',
-          'అధికారిక సైట్‌లో "' + nextExam + '" చూసి పేరెంట్స్ ట్యాబ్ అంశాన్ని ఇంట్లో చర్చించండి.',
-          'அதிகாரப்பூர்வ தளத்தில் "' + nextExam + '" சரிபார்த்து பெற்றோர் பிரிவில் பேசவும்.'
-        )
-      }
-    ];
-
+    const rawItems = buildWeeklyItems({
+      lang: lang,
+      topTrait: topTrait,
+      topTraitPct: topTraitPct,
+      topMatchName: topMatchName,
+      altMatchName: altMatchName,
+      altShift: altShift,
+      oppItem: oppItem,
+      nextExam: nextExam,
+      nextRoadmapStep: nextRoadmapStep,
+      bridgeAction: bridgeAction,
+      buildAction: buildByTrait[topTrait] || buildByTrait.technology
+    }, L);
     if (profile && Array.isArray(profile.weeklyPlanItems) && profile.weeklyPlanItems.length === 5) {
       return profile.weeklyPlanItems.map(function (customText, idx) {
         return {

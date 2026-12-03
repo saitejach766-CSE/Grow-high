@@ -140,7 +140,7 @@ export function detectSystemTheme() {
     if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       return 'dark';
     }
-  } catch (e) {}
+  } catch (e) { /* ignore storage error */ }
   return 'light';
 }
 
@@ -169,7 +169,7 @@ export function loadPersistedState(validViews) {
         }
       }
     }
-  } catch (e) {}
+  } catch (e) { /* ignore storage error */ }
 
   return { theme: theme, view: view, profile: profile };
 }
@@ -185,7 +185,7 @@ export function flushPersistedState(view, profile, theme) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ view: view, profile: profile }));
     localStorage.setItem(THEME_KEY, theme);
-  } catch (e) {}
+  } catch (e) { /* ignore storage error */ }
 }
 
 /**
@@ -208,7 +208,7 @@ export function setGeminiConsent(granted) {
   try {
     if (granted) localStorage.setItem(GEMINI_CONSENT_KEY, '1');
     else localStorage.removeItem(GEMINI_CONSENT_KEY);
-  } catch (e) {}
+  } catch (e) { /* ignore storage error */ }
 }
 
 /**
@@ -218,5 +218,5 @@ export function clearAllPersistedData() {
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(GEMINI_CONSENT_KEY);
-  } catch (e) {}
+  } catch (e) { /* ignore storage error */ }
 }
