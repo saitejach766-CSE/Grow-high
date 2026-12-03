@@ -1,0 +1,15 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+
+# Environment & secrets
+.env
+.env.*
+*.key
+
+# OS / editor / temporary debug artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.tmp-*
+*.log

@@ -1,0 +1,28 @@
+{
+  "name": "careeros",
+  "version": "1.0.0",
+  "description": "Class 10 stream-guidance companion web app (vanilla ES modules, 4 languages, default Gemini + offline fallback)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:cov": "node --test --experimental-test-coverage --test-coverage-lines=85 --test-coverage-branches=75 tests/*.test.mjs",
+    "lint": "eslint src tests scripts",
+    "format:check": "prettier --check \"src/**/*.js\" \"tests/**/*.mjs\" \"scripts/*.mjs\" sw.js index.html styles.css",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.15.0",
+    "axe-core": "^4.10.2",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.15.0",
+    "eslint-plugin-no-unsanitized": "^4.1.2",
+    "jsdom": "^25.0.1",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

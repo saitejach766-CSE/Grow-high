@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 460" fill="none">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#C5F4E0" stop-opacity="0.55"/>
+      <stop offset="65%" stop-color="#E6EFE9" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E2E26"/>
+      <stop offset="100%" stop-color="#0F1713"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#4B5F53"/>
+      <stop offset="55%" stop-color="#2B3D33"/>
+      <stop offset="100%" stop-color="#17241D"/>
+    </linearGradient>
+  </defs>
+  <circle cx="210" cy="200" r="190" fill="url(#halo)"/>
+  <!-- Shoulders / T-shirt -->
+  <path d="M56 460 C66 385, 118 352, 168 345 L254 345 C312 355, 356 392, 366 460 Z" fill="url(#shirt)"/>
+  <!-- Neck -->
+  <path d="M168 258 L166 360 C190 374, 224 374, 240 356 L232 268 Z" fill="url(#skin)"/>
+  <!-- Face three-quarter upward profile -->
+  <path d="M164 134 C198 116, 250 132, 266 172 L278 196 C282 204, 276 212, 268 214 L268 228 C268 242, 256 268, 226 274 C190 280, 158 258, 154 220 Z" fill="url(#skin)"/>
+  <!-- Subtle highlight on cheek/brow -->
+  <path d="M236 154 C252 162, 260 180, 262 198 C252 190, 244 176, 236 154 Z" fill="#A7C4A0" opacity="0.28"/>
+  <!-- Hair curls -->
+  <path d="M142 220 C122 200, 120 156, 140 128 C156 98, 198 84, 234 98 C256 106, 274 128, 268 152 C254 134, 228 128, 200 138 C178 146, 168 168, 166 196 C158 194, 148 202, 148 214 Z" fill="#14201A"/>
+  <circle cx="152" cy="118" r="18" fill="#14201A"/>
+  <circle cx="180" cy="100" r="20" fill="#14201A"/>
+  <circle cx="212" cy="96" r="19" fill="#14201A"/>
+  <circle cx="242" cy="108" r="17" fill="#14201A"/>
+  <circle cx="136" cy="148" r="16" fill="#14201A"/>
+  <circle cx="134" cy="178" r="15" fill="#14201A"/>
+  <!-- Ear -->
+  <ellipse cx="162" cy="212" rx="9" ry="14" fill="#2B3D33"/>
+  <!-- Subtle upward eye & brow -->
+  <path d="M226 172 Q242 165 256 172" stroke="#14201A" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="242" cy="182" rx="6" ry="3.5" fill="#14201A"/>
+  <!-- Sparkle accent near gaze -->
+  <path d="M312 108 L315 119 L326 122 L315 125 L312 136 L309 125 L298 122 L309 119 Z" fill="#214A35" opacity="0.7"/>
+</svg>
