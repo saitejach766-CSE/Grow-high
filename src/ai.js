@@ -401,39 +401,54 @@ function buildSkillSubjectNdaReply(flags, ctx) {
   return '';
 }
 
+function resolveMpcGapText(m, maths, sci, L) {
+  if (m.science !== null && m.science < 60) {
+    return L(
+      'Science (' + sci + ') has a foundation gap',
+      'विज्ञान (' + sci + ') में नींव कमजोर है',
+      'సైన్స్ (' + sci + ') లో పునాది బలహీనంగా ఉంది',
+      'அறிவியல் (' + sci + ') அடிப்படை பலவீனமாக உள்ளது'
+    );
+  }
+  if (m.maths !== null && m.maths < 70) {
+    return L(
+      'Maths (' + maths + ') has a foundation gap',
+      'गणित (' + maths + ') में नींव कमजोर है',
+      'గణితం (' + maths + ') లో పునాది బలహీనంగా ఉంది',
+      'கணிதம் (' + maths + ') அடிப்படை பலவீனமாக உள்ளது'
+    );
+  }
+  return L(
+    'your Maths/Science marks are not entered yet',
+    'अभी गणित/विज्ञान के अंक दर्ज नहीं हैं',
+    'గణితం/సైన్స్ మార్కులు ఇంకా నమోదు కాలేదు',
+    'கணிதம்/அறிவியல் மதிப்பெண்கள் இன்னும் உள்ளிடப்படவில்லை'
+  );
+}
+
 function buildMpcReply(flags, ctx) {
   if (!flags.isMpc) return '';
   const { profile, st, lang, L, m, maths, sci, comp, tPct, top1, pcmMatch, polyMatch } = ctx;
-  {
-      const mOk = m.maths !== null && m.maths >= 70;
-      const sOk = m.science !== null && m.science >= 65;
-      const sciGap = m.science !== null && m.science < 60;
-      const mathGap = m.maths !== null && m.maths < 70;
-      const gapTextEn = sciGap ? 'Science (' + sci + ') has a foundation gap' : mathGap ? 'Maths (' + maths + ') has a foundation gap' : 'your Maths/Science marks are not entered yet';
-      const gapTextHi = sciGap ? 'विज्ञान (' + sci + ') में नींव कमजोर है' : mathGap ? 'गणित (' + maths + ') में नींव कमजोर है' : 'अभी गणित/विज्ञान के अंक दर्ज नहीं हैं';
-      const gapTextTe = sciGap ? 'సైన్స్ (' + sci + ') లో పునాది బలహీనంగా ఉంది' : mathGap ? 'గణితం (' + maths + ') లో పునాది బలహీనంగా ఉంది' : 'గణితం/సైన్స్ మార్కులు ఇంకా నమోదు కాలేదు';
-      const gapTextTa = sciGap ? 'அறிவியல் (' + sci + ') அடிப்படை பலவீனமாக உள்ளது' : mathGap ? 'கணிதம் (' + maths + ') அடிப்படை பலவீனமாக உள்ளது' : 'கணிதம்/அறிவியல் மதிப்பெண்கள் இன்னும் உள்ளிடப்படவில்லை';
+  const mOk = m.maths !== null && m.maths >= 70;
+  const sOk = m.science !== null && m.science >= 65;
+  const gapText = resolveMpcGapText(m, maths, sci, L);
 
-      const verdict = (mOk && sOk)
-        ? L(
-            'Looking honestly at your numbers: Maths (' + maths + ') and Science (' + sci + ') can handle PCM/MPC, especially with ' + tPct.technology + '% Technology interest. Trade-off: expect heavy weekly Physics/Maths problem-solving; do not pick JEE coaching blindly if your budget (' + profile.budget + ') feels stretched — NCERT + ' + st.engExam + ' is solid.',
-            'ईमानदारी से देखें तो आपके गणित (' + maths + ') और विज्ञान (' + sci + ') अंक PCM संभाल सकते हैं, और तकनीक रुचि ' + tPct.technology + '% है। लेकिन नुकसान/चुनौती: हर हफ्ते भारी सवाल हल करने होंगे; बजट (' + profile.budget + ') को देखते हुए महंगी JEE कोचिंग के बजाय NCERT + ' + st.engExam + ' भी मजबूत रास्ता है।',
-            'నిజాయితీగా చూస్తే: మీ గణితం (' + maths + ') మరియు సైన్స్ (' + sci + ') మార్కులు MPC కి సరిపోతాయి (టెక్ ఆసక్తి ' + tPct.technology + '%). కానీ ప్రతి వారం భారీ లెక్కలు ఉంటాయి; మీ బడ్జెట్ (' + profile.budget + ') ప్రకారం ఖరీదైన JEE కోచింగ్ కంటే NCERT + ' + st.engExam + ' మంచిది.',
-            'நேர்மையாகப் பார்த்தால்: கணிதம் (' + maths + '), அறிவியல் (' + sci + ') மதிப்பெண்கள் PCM-க்குப் போதுமானவை (தொழில்நுட்ப ஆர்வம் ' + tPct.technology + '%). ஆனால் வாரந்தோறும் அதிகக் கணக்குப் பயிற்சி தேவை; பட்ஜெட் (' + profile.budget + ') கருதி NCERT + ' + st.engExam + ' சிறந்தது.'
-          )
-        : L(
-            'Honest answer: Do NOT take MPC/PCM just because "everyone says so." Your profile shows Maths ' + maths + ', Science ' + sci + ', and Computer ' + comp + ', with ' + tPct.technology + '% Technology & ' + tPct.handsOn + '% Hands-on interest. Because ' + gapTextEn + ', jumping straight into Class 11–12 PCM can feel overwhelming in Physics & Chemistry.\n\nTwo smarter options: (1) If you truly want PCM, spend 4 weeks fixing Class 9–10 basics first; OR (2) Look at ' + loc(top1.def.shortName, lang) + (polyMatch ? ' / ' + loc(polyMatch.def.shortName, lang) + ' via ' + st.polyExam : '') + ', which builds real tech skills without heavy Class 11–12 theory load.',
-            'ईमानदार जवाब: केवल "सब कहते हैं" इसलिए MPC/PCM न लें। आपके अंक (गणित ' + maths + ', विज्ञान ' + sci + ', कंप्यूटर ' + comp + ') और रुचि (तकनीक ' + tPct.technology + '%, प्रैक्टिकल ' + tPct.handsOn + '%) दिखाते हैं कि ' + gapTextHi + '। सीधे PCM लेने से कक्षा 11 की फिजिक्स-केमिस्ट्री भारी लग सकती है।\n\nबेहतर रास्ते: (1) पहले 4 हफ्ते 9-10वीं की नींव पक्की करें, या (2) ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' देखें जहाँ बिना भारी थ्योरी के असली तकनीकी कौशल मिलता है।',
-            'నిజాయితీగా చెబుతున్నా: "అందరూ అంటున్నారు" అని MPC తీసుకోకండి. మీ మార్కులు (గణితం ' + maths + ', సైన్స్ ' + sci + ', కంప్యూటర్ ' + comp + ') మరియు ఆసక్తి (టెక్ ' + tPct.technology + '%, ప్రాక్టికల్ ' + tPct.handsOn + '%) చూస్తే ' + gapTextTe + '. నేరుగా MPC కష్టమవ్వచ్చు.\n\nమంచి మార్గాలు: (1) ముందు 4 వారాలు బేసిక్స్ సరిచేయండి, లేదా (2) ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' పరిశీలించండి.',
-            'நேர்மையான பதில்: "எல்லாரும் சொல்கிறார்கள்" என்பதற்காக MPC எடுக்காதீர்கள். உங்கள் மதிப்பெண்கள் (கணிதம் ' + maths + ', அறிவியல் ' + sci + ') அடிப்படையில் ' + gapTextTa + '. முதலில் 4 வாரம் அடிப்படைகளைச் சரிசெய்யுங்கள் அல்லது ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' பாருங்கள்.'
-          );
-      return ctx.followUpBanner + verdict + (pcmMatch && pcmMatch.conflict ? '\n\n' + L('Conflict flagged: ', 'सावधानी: ', 'గమనిక: ', 'கவனம்: ') + pcmMatch.conflict.flag : '');
-  }
-
-
-  return '';
+  const verdict = (mOk && sOk)
+    ? L(
+        'Looking honestly at your numbers: Maths (' + maths + ') and Science (' + sci + ') can handle PCM/MPC, especially with ' + tPct.technology + '% Technology interest. Trade-off: expect heavy weekly Physics/Maths problem-solving; do not pick JEE coaching blindly if your budget (' + profile.budget + ') feels stretched — NCERT + ' + st.engExam + ' is solid.',
+        'ईमानदारी से देखें तो आपके गणित (' + maths + ') और विज्ञान (' + sci + ') अंक PCM संभाल सकते हैं, और तकनीक रुचि ' + tPct.technology + '% है। लेकिन नुकसान/चुनौती: हर हफ्ते भारी सवाल हल करने होंगे; बजट (' + profile.budget + ') को देखते हुए महंगी JEE कोचिंग के बजाय NCERT + ' + st.engExam + ' भी मजबूत रास्ता है।',
+        'నిజాయితీగా చూస్తే: మీ గణితం (' + maths + ') మరియు సైన్స్ (' + sci + ') మార్కులు MPC కి సరిపోతాయి (టెక్ ఆసక్తి ' + tPct.technology + '%). కానీ ప్రతి వారం భారీ లెక్కలు ఉంటాయి; మీ బడ్జెట్ (' + profile.budget + ') ప్రకారం ఖరీదైన JEE కోచింగ్ కంటే NCERT + ' + st.engExam + ' మంచిది.',
+        'நேர்மையாகப் பார்த்தால்: கணிதம் (' + maths + '), அறிவியல் (' + sci + ') மதிப்பெண்கள் PCM-க்குப் போதுமானவை (தொழில்நுட்ப ஆர்வம் ' + tPct.technology + '%). ஆனால் வாரந்தோறும் அதிகக் கணக்குப் பயிற்சி தேவை; பட்ஜெட் (' + profile.budget + ') கருதி NCERT + ' + st.engExam + ' சிறந்தது.'
+      )
+    : L(
+        'Honest answer: Do NOT take MPC/PCM just because "everyone says so." Your profile shows Maths ' + maths + ', Science ' + sci + ', and Computer ' + comp + ', with ' + tPct.technology + '% Technology & ' + tPct.handsOn + '% Hands-on interest. Because ' + gapText + ', jumping straight into Class 11–12 PCM can feel overwhelming in Physics & Chemistry.\n\nTwo smarter options: (1) If you truly want PCM, spend 4 weeks fixing Class 9–10 basics first; OR (2) Look at ' + loc(top1.def.shortName, lang) + (polyMatch ? ' / ' + loc(polyMatch.def.shortName, lang) + ' via ' + st.polyExam : '') + ', which builds real tech skills without heavy Class 11–12 theory load.',
+        'ईमानदार जवाब: केवल "सब कहते हैं" इसलिए MPC/PCM न लें। आपके अंक (गणित ' + maths + ', विज्ञान ' + sci + ', कंप्यूटर ' + comp + ') और रुचि (तकनीक ' + tPct.technology + '%, प्रैक्टिकल ' + tPct.handsOn + '%) दिखाते हैं कि ' + gapText + '। सीधे PCM लेने से कक्षा 11 की फिजिक्स-केमिस्ट्री भारी लग सकती है।\n\nबेहतर रास्ते: (1) पहले 4 हफ्ते 9-10वीं की नींव पक्की करें, या (2) ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' देखें जहाँ बिना भारी थ्योरी के असली तकनीकी कौशल मिलता है।',
+        'నిజాయితీగా చెబుతున్నా: "అందరూ అంటున్నారు" అని MPC తీసుకోకండి. మీ మార్కులు (గణితం ' + maths + ', సైన్స్ ' + sci + ', కంప్యూటర్ ' + comp + ') మరియు ఆసక్తి (టెక్ ' + tPct.technology + '%, ప్రాక్టికల్ ' + tPct.handsOn + '%) చూస్తే ' + gapText + '. నేరుగా MPC కష్టమవ్వచ్చు.\n\nమంచి మార్గాలు: (1) ముందు 4 వారాలు బేసిక్స్ సరిచేయండి, లేదా (2) ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' పరిశీలించండి.',
+        'நேர்மையான பதில்: "எல்லாரும் சொல்கிறார்கள்" என்பதற்காக MPC எடுக்காதீர்கள். உங்கள் மதிப்பெண்கள் (கணிதம் ' + maths + ', அறிவியல் ' + sci + ') அடிப்படையில் ' + gapText + '. முதலில் 4 வாரம் அடிப்படைகளைச் சரிசெய்யுங்கள் அல்லது ' + loc(top1.def.shortName, lang) + ' / ' + st.polyExam + ' பாருங்கள்.'
+      );
+  const conflictNote = pcmMatch && pcmMatch.conflict ? '\n\n' + L('Conflict flagged: ', 'सावधानी: ', 'గమనిక: ', 'கவனம்: ') + pcmMatch.conflict.flag : '';
+  return ctx.followUpBanner + verdict + conflictNote;
 }
-
 function buildMedicalParentReply(flags, ctx) {
   const { profile, roadmap, st, lang, L, m, sci, tPct, top1 } = ctx;
     if (flags.isMedical) {
