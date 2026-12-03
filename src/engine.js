@@ -1119,60 +1119,62 @@ function buildWeeklyItems(ctx, L) {
     }
   ];
 }
-export function getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang, variantOffset) {
-    const L = function (en, hi, te, ta) {
-      return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
-    };
-    const m = matchResult.marks || {};
-    const quiz = matchResult.quiz;
-    const topTrait = (quiz && quiz.sortedTraits && quiz.sortedTraits[0]) || 'technology';
-    const topTraitPct = quiz && quiz.pct ? quiz.pct[topTrait] : 0;
-    const topMatch = matchResult.matches && matchResult.matches[0];
-    const topMatchName = topMatch ? loc(topMatch.def.shortName, lang) : (roadmap ? roadmap.streamName : 'PCM');
-    const altMatch = matchResult.matches && matchResult.matches[1];
-    const altMatchName = altMatch ? loc(altMatch.def.shortName, lang) : '';
-    const weakest = findWeakestCoreMark(m, lang);
-    const nextRoadmapStep = findNextRoadmapStep(roadmap, (profile && profile.roadmapDone) || {});
-    const oppItem = (EXAMPLE_OPPORTUNITIES && EXAMPLE_OPPORTUNITIES[0])
-      ? loc(EXAMPLE_OPPORTUNITIES[0].title, lang)
-      : 'Olympiad / Hackathon';
-    const nextExam = (deadlines || [])[0] ? deadlines[0].title : 'Official Admission Portal';
-    const altShift = (variantOffset || 0) % 2 === 1;
-    const bridgeAction = buildWeeklyBridgeAction(weakest, topMatchName, L);
+function buildWeeklyTraitAction(topTrait, L) {
+  const buildByTrait = {
+    technology: L('Build a small calculator/tool or prepare a 1-page hackathon app pitch.', 'एक छोटा कोडिंग टूल बनाएं या हैकाथॉन ऐप आइडिया लिखें।', 'ఒక చిన్న టూల్ లేదా హ్యాకథాన్ యాప్ ఐడియా తయారు చేయండి.', 'ஒரு சிறிய செயலி அல்லது ஹேக்கத்தான் யோசனை தயார் செய்யுங்கள்.'),
+    science: L('Document 1 simple science observation log & draft an INSPIRE-MANAK hackathon idea.', '1 छोटा प्रयोग लॉग लिखें और INSPIRE-MANAK हैकाथॉन के लिए 1 आइडिया नोट करें।', 'ఒక సైన్స్ పరిశీలన లాగ్ రాసి, INSPIRE-MANAK హ్యాకథాన్ ఐడియా సిద్ధం చేయండి.', 'ஒரு அறிவியல் பதிவு எழுதி INSPIRE-MANAK ஹேக்கத்தான் யோசனை தயார் செய்யுங்கள்.'),
+    business: L('Track a 5-day shop/family expense sheet & list 1 student hackathon business problem.', '5-दिन की आय-खर्च शीट बनाएं और किसी स्थानीय समस्या का समाधान सोचें।', '5 రోజుల బడ్జెట్ షీట్ తయారు చేసి ఒక చిన్న సమస్యకు పరిష్కారం ఆలోచించండి.', '5-நாள் வரவு செலவுப் பட்டியல் தயாரித்து ஒரு தீர்வைத் திட்டமிடுங்கள்.'),
+    creative: L('Design a 4-slide visual explainer or UI sketch for a student hackathon submission.', 'किसी स्कूल हैकाथॉन या पोर्टफोलियो के लिए 4-स्लाइड विजुअल डिज़ाइन बनाएं।', 'స్టూడెంట్ హ్యాకథాన్ కోసం 4-స్లైడ్ విజువల్ లేదా UI స్కెచ్ గీయండి.', 'மாணவர் ஹேக்கத்தானுக்காக 4-பக்க வடிவமைப்பு அல்லது UI வரைபடம் உருவாக்குங்கள்.'),
+    handsOn: L('Assemble a small safe hardware/LED circuit or document 1 repair with photos.', 'अपने पोर्टफोलियो के लिए 1 प्रैक्टिकल रिपेयर या सर्किट की फोटो लॉग बनाएं।', 'పోర్ట్‌ఫోలియో కోసం 1 ప్రాక్టికల్ సర్క్యూట్ లేదా రిపేర్ ఫోటో లాగ్ చేయండి.', 'தொகுப்பிற்காக 1 செய்முறை வேலை அல்லது சர்க்யூட்டைப் படம்பிடியுங்கள்.')
+  };
+  return buildByTrait[topTrait] || buildByTrait.technology;
+}
 
-    const buildByTrait = {
-      technology: L('Build a small calculator/tool or prepare a 1-page hackathon app pitch.', 'एक छोटा कोडिंग टूल बनाएं या हैकाथॉन ऐप आइडिया लिखें।', 'ఒక చిన్న టూల్ లేదా హ్యాకథాన్ యాప్ ఐడియా తయారు చేయండి.', 'ஒரு சிறிய செயலி அல்லது ஹேக்கத்தான் யோசனை தயார் செய்யுங்கள்.'),
-      science: L('Document 1 simple science observation log & draft an INSPIRE-MANAK hackathon idea.', '1 छोटा प्रयोग लॉग लिखें और INSPIRE-MANAK हैकाथॉन के लिए 1 आइडिया नोट करें।', 'ఒక సైన్స్ పరిశీలన లాగ్ రాసి, INSPIRE-MANAK హ్యాకథాన్ ఐడియా సిద్ధం చేయండి.', 'ஒரு அறிவியல் பதிவு எழுதி INSPIRE-MANAK ஹேக்கத்தான் யோசனை தயார் செய்யுங்கள்.'),
-      business: L('Track a 5-day shop/family expense sheet & list 1 student hackathon business problem.', '5-दिन की आय-खर्च शीट बनाएं और किसी स्थानीय समस्या का समाधान सोचें।', '5 రోజుల బడ్జెట్ షీట్ తయారు చేసి ఒక చిన్న సమస్యకు పరిష్కారం ఆలోచించండి.', '5-நாள் வரவு செலவுப் பட்டியல் தயாரித்து ஒரு தீர்வைத் திட்டமிடுங்கள்.'),
-      creative: L('Design a 4-slide visual explainer or UI sketch for a student hackathon submission.', 'किसी स्कूल हैकाथॉन या पोर्टफोलियो के लिए 4-स्लाइड विजुअल डिज़ाइन बनाएं।', 'స్టూడెంట్ హ్యాకథాన్ కోసం 4-స్లైడ్ విజువల్ లేదా UI స్కెచ్ గీయండి.', 'மாணவர் ஹேக்கத்தானுக்காக 4-பக்க வடிவமைப்பு அல்லது UI வரைபடம் உருவாக்குங்கள்.'),
-      handsOn: L('Assemble a small safe hardware/LED circuit or document 1 repair with photos.', 'अपने पोर्टफोलियो के लिए 1 प्रैक्टिकल रिपेयर या सर्किट की फोटो लॉग बनाएं।', 'పోర్ట్‌ఫోలియో కోసం 1 ప్రాక్టికల్ సర్క్యూట్ లేదా రిపేర్ ఫోటో లాగ్ చేయండి.', 'தொகுப்பிற்காக 1 செய்முறை வேலை அல்லது சர்க்யூட்டைப் படம்பிடியுங்கள்.')
-    };
-    const rawItems = buildWeeklyItems({
-      lang: lang,
-      topTrait: topTrait,
-      topTraitPct: topTraitPct,
-      topMatchName: topMatchName,
-      altMatchName: altMatchName,
-      altShift: altShift,
-      oppItem: oppItem,
-      nextExam: nextExam,
-      nextRoadmapStep: nextRoadmapStep,
-      bridgeAction: bridgeAction,
-      buildAction: buildByTrait[topTrait] || buildByTrait.technology
-    }, L);
-    if (profile && Array.isArray(profile.weeklyPlanItems) && profile.weeklyPlanItems.length === 5) {
-      return profile.weeklyPlanItems.map(function (customText, idx) {
-        return {
-          id: 'w_' + idx,
-          days: rawItems[idx].days,
-          focus: rawItems[idx].focus,
-          action: String(customText)
-        };
-      });
-    }
+function applyCustomWeeklyPlan(profile, rawItems) {
+  if (!profile || !Array.isArray(profile.weeklyPlanItems) || profile.weeklyPlanItems.length !== 5) {
     return rawItems;
   }
+  return profile.weeklyPlanItems.map(function (customText, idx) {
+    return {
+      id: 'w_' + idx,
+      days: rawItems[idx].days,
+      focus: rawItems[idx].focus,
+      action: String(customText)
+    };
+  });
+}
 
+function resolveWeeklyContext(profile, matchResult, roadmap, deadlines, lang, variantOffset, L) {
+  const quiz = matchResult.quiz;
+  const topTrait = (quiz && quiz.sortedTraits && quiz.sortedTraits[0]) || 'technology';
+  const topMatch = matchResult.matches && matchResult.matches[0];
+  const altMatch = matchResult.matches && matchResult.matches[1];
+  const topMatchName = topMatch ? loc(topMatch.def.shortName, lang) : (roadmap ? roadmap.streamName : 'PCM');
+  const weakest = findWeakestCoreMark(matchResult.marks || {}, lang);
+
+  return {
+    lang: lang,
+    topTrait: topTrait,
+    topTraitPct: quiz && quiz.pct ? quiz.pct[topTrait] : 0,
+    topMatchName: topMatchName,
+    altMatchName: altMatch ? loc(altMatch.def.shortName, lang) : '',
+    altShift: (variantOffset || 0) % 2 === 1,
+    oppItem: EXAMPLE_OPPORTUNITIES[0] ? loc(EXAMPLE_OPPORTUNITIES[0].title, lang) : 'Olympiad / Hackathon',
+    nextExam: (deadlines || [])[0] ? deadlines[0].title : 'Official Admission Portal',
+    nextRoadmapStep: findNextRoadmapStep(roadmap, (profile && profile.roadmapDone) || {}),
+    bridgeAction: buildWeeklyBridgeAction(weakest, topMatchName, L),
+    buildAction: buildWeeklyTraitAction(topTrait, L)
+  };
+}
+
+export function getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang, variantOffset) {
+  const L = function (en, hi, te, ta) {
+    return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
+  };
+  const ctx = resolveWeeklyContext(profile, matchResult, roadmap, deadlines, lang, variantOffset, L);
+  const rawItems = buildWeeklyItems(ctx, L);
+  return applyCustomWeeklyPlan(profile, rawItems);
+}
   /**
    * Returns 5 clearly labelled Class 10 example opportunities (zero invented dates, verify on official site).
    * @param {object} profile

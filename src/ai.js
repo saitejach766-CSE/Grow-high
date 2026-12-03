@@ -340,7 +340,7 @@ function buildPlanOppCompareReply(flags, ctx) {
 }
 
 function buildSkillSubjectNdaReply(flags, ctx) {
-  const { L, profile, st, maths, sci, comp, tPct, m, quiz } = ctx;
+  const { L, profile, st, maths, sci, eng, comp, tPct, m, quiz } = ctx;
     if (flags.isCodingTech) {
       return ctx.followUpBanner + L(
         'Great question about coding, AI & tech! With your Computer mark (' + comp + '), Maths (' + maths + '), and ' + tPct.technology + '% Technology interest:\n' +
@@ -401,8 +401,8 @@ function buildSkillSubjectNdaReply(flags, ctx) {
   return '';
 }
 
-function buildStreamFamilyDeadlineReply(flags, ctx) {
-  const { profile, roadmap, st, lang, L, maths, sci, eng, comp, m, quiz, tPct, top1, pcmMatch, polyMatch, deadlines } = ctx;
+function buildMpcMedicalParentReply(flags, ctx) {
+  const { profile, roadmap, st, lang, L, m, maths, sci, comp, tPct, top1, pcmMatch, polyMatch } = ctx;
     if (flags.isMpc) {
       const mOk = m.maths !== null && m.maths >= 70;
       const sOk = m.science !== null && m.science >= 65;
@@ -463,6 +463,12 @@ function buildStreamFamilyDeadlineReply(flags, ctx) {
       );
     }
 
+
+  return '';
+}
+
+function buildPolyCommerceDeadlineReply(flags, ctx) {
+  const { profile, roadmap, st, lang, L, maths, sci, eng, comp, tPct, polyMatch, deadlines } = ctx;
     if (flags.isPolyIti) {
       return ctx.followUpBanner + L(
         'Polytechnic & ITI are smart, practical choices — NOT "second-class" options, especially with your ' + tPct.handsOn + '% Hands-on & ' + tPct.technology + '% Technology scores and ' + profile.budget + ' budget.\n' +
@@ -625,7 +631,8 @@ export function generateCompanionReply(question, profile, matchResult, roadmap, 
   return (
     buildPlanOppCompareReply(flags, ctx) ||
     buildSkillSubjectNdaReply(flags, ctx) ||
-    buildStreamFamilyDeadlineReply(flags, ctx) ||
+    buildMpcMedicalParentReply(flags, ctx) ||
+    buildPolyCommerceDeadlineReply(flags, ctx) ||
     buildDefaultCompanionReply(ctx)
   );
 }
