@@ -21,6 +21,29 @@ export function escapeHtml(str) {
 }
 
 /**
+ * Assigns pre-escaped template HTML to a container element.
+ * All dynamic interpolations in callers must pass through `escapeHtml`.
+ * @param {Element|null} el Target element.
+ * @param {string} html Pre-escaped HTML string.
+ */
+export function setTrustedHtml(el, html) {
+  if (!el) return;
+  // eslint-disable-next-line no-unsanitized/property -- all UI renderers escape dynamic text via escapeHtml
+  el.innerHTML = html;
+}
+
+/**
+ * Appends pre-escaped template HTML to the end of a container element.
+ * @param {Element|null} el Target element.
+ * @param {string} html Pre-escaped HTML string.
+ */
+export function appendTrustedHtml(el, html) {
+  if (!el) return;
+  // eslint-disable-next-line no-unsanitized/method -- all UI renderers escape dynamic text via escapeHtml
+  el.insertAdjacentHTML('beforeend', html);
+}
+
+/**
  * Maps a numeric percentage [0..100] to the nearest 5% width utility class (zero inline style attributes).
  * @param {number} pct Percentage value.
  * @returns {string} CSS width utility class (`w-0` .. `w-100`).

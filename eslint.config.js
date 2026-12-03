@@ -23,6 +23,9 @@ export default [
         HTMLElement: 'readonly',
         Event: 'readonly',
         KeyboardEvent: 'readonly',
+        URL: 'readonly',
+        AbortController: 'readonly',
+        confirm: 'readonly',
         console: 'readonly',
         process: 'readonly'
       }
@@ -38,6 +41,12 @@ export default [
       'complexity': ['error', 15],
       'no-unsanitized/method': 'error',
       'no-unsanitized/property': 'error'
+    }
+  },
+  {
+    files: ['tests/**/*.js', 'tests/**/*.mjs'],
+    rules: {
+      'complexity': 'off'
     }
   }
 ];

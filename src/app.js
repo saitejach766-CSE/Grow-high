@@ -30,6 +30,8 @@ import {
 import {
   DEFAULT_SLIDER_MARK,
   escapeHtml,
+  setTrustedHtml,
+  appendTrustedHtml,
   renderNavHtml,
   buildStatusBannerModel,
   renderLandingHtml,
@@ -197,6 +199,9 @@ function computeMemoKey(p, view) {
   ].join('|');
 }
 
+const ROADMAP_VIEWS = new Set(['dashboard', 'roadmap', 'chat', 'parent']);
+const DEADLINE_VIEWS = new Set(['dashboard', 'deadlines', 'chat']);
+
 function getComputed(viewOverride) {
   const p = state.profile;
   const view = viewOverride || state.view;
@@ -209,26 +214,16 @@ function getComputed(viewOverride) {
   const matchResult = computeStreamMatches(p, lang);
   const activeStreamId = p.chosenStream || (matchResult.matches[0] ? matchResult.matches[0].id : 'pcm');
 
-  const needsRoadmap = view === 'dashboard' || view === 'roadmap' || view === 'chat' || view === 'parent';
-  const needsDeadlines = view === 'dashboard' || view === 'deadlines' || view === 'chat';
-
-  const roadmap = needsRoadmap ? getRoadmap(p, activeStreamId, lang) : null;
-  const deadlines = needsDeadlines ? getDeadlines(p, activeStreamId, lang) : null;
-  const opportunities = (view === 'deadlines' || view === 'opportunities') ? getOpportunities(p, activeStreamId, lang) : null;
-  const weeklyPlan = (view === 'dashboard' && matchResult.hasEnoughData)
-    ? getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant)
-    : null;
-  const nextSteps = (view === 'dashboard' && matchResult.hasEnoughData)
-    ? getNextSteps(p, matchResult, lang)
-    : null;
-  const parentSummary = (view === 'parent' && matchResult.hasEnoughData)
-    ? getParentSummary(p, matchResult, roadmap, lang)
-    : null;
+  const roadmap = ROADMAP_VIEWS.has(view) ? getRoadmap(p, activeStreamId, lang) : null;
+  const deadlines = DEADLINE_VIEWS.has(view) ? getDeadlines(p, activeStreamId, lang) : null;
+  const opportunities = view === 'deadlines' || view === 'opportunities' ? getOpportunities(p, activeStreamId, lang) : null;
+  const isDashReady = view === 'dashboard' && matchResult.hasEnoughData;
+  const weeklyPlan = isDashReady ? getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant) : null;
+  const nextSteps = isDashReady ? getNextSteps(p, matchResult, lang) : null;
+  const parentSummary = view === 'parent' && matchResult.hasEnoughData ? getParentSummary(p, matchResult, roadmap, lang) : null;
 
   const totalRoadmapSteps = roadmap ? roadmap.totalSteps : 0;
-  const doneRoadmapSteps = (view === 'dashboard' && roadmap)
-    ? Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone))
-    : 0;
+  const doneRoadmapSteps = view === 'dashboard' && roadmap ? Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone)) : 0;
 
   const value = {
     lang: lang,
@@ -252,7 +247,7 @@ function renderStatusBanner(c) {
   if (!banner) return;
   const model = buildStatusBannerModel(state.profile, c);
   banner.className = model.className;
-  banner.innerHTML = model.html;
+  setTrustedHtml(banner, model.html);
 
   const bannerBtn = document.getElementById('bannerLoadExampleBtn');
   if (bannerBtn) {
@@ -284,7 +279,7 @@ function renderHeader(c) {
   renderStatusBanner(c);
 
   const nav = document.getElementById('stepNav');
-  nav.innerHTML = renderNavHtml(NAV_ITEMS, state.view, lang);
+  setTrustedHtml(nav, renderNavHtml(NAV_ITEMS, state.view, lang));
 
   document.getElementById('counsellorFooter').textContent = t(lang, 'counsellorNote');
   document.getElementById('privacyText').textContent = t(lang, 'privacyNote');
@@ -382,7 +377,7 @@ function deleteMyData() {
 function appendChatMessageNode(msg, lang) {
   const chatBox = document.getElementById('chatBox');
   if (!chatBox) return;
-  chatBox.insertAdjacentHTML('beforeend', renderBubbleHtml(msg, lang));
+  appendTrustedHtml(chatBox, renderBubbleHtml(msg, lang));
   chatBox.scrollTop = chatBox.scrollHeight;
 }
 
@@ -447,14 +442,59 @@ async function processChatQuestion(rawQuestion, forceOffline) {
     state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
   }
 
-  const inp = document.getElementById('chatInput');
+function pushChatMessage(msg) {
+  state.profile.chatHistory.push(msg);
+  if (state.profile.chatHistory.length > MAX_CHAT_MESSAGES) {
+    state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
+  }
+}
+
+async function fetchAndAppendLiveReply(ai, clean, fresh, lang, priorHistory, videos) {
+  state.isChatBusy = true;
+  const sendBtn = /** @type {HTMLButtonElement|null} */ (document.getElementById('chatSendBtn'));
+  if (sendBtn) sendBtn.disabled = true;
+
+  const chatBox = document.getElementById('chatBox');
+  let thinkingEl = null;
+  if (chatBox) {
+    thinkingEl = document.createElement('div');
+    thinkingEl.className = 'bubble ai chat-thinking';
+    thinkingEl.textContent = t(lang, 'chatThinking');
+    chatBox.appendChild(thinkingEl);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  let replyText = '';
+  let usedOfflineFallback = false;
+  try {
+    replyText = await ai.askGeminiDefault(clean, state.profile, fresh.matchResult, fresh.roadmap, fresh.deadlines, lang, priorHistory);
+  } catch (err) {
+    usedOfflineFallback = true;
+    const offlineAnswer = ai.generateCompanionReply(clean, state.profile, fresh.matchResult, fresh.roadmap, fresh.deadlines, lang, priorHistory);
+    replyText = t(lang, 'chatFallbackNotice') + '\n\n' + offlineAnswer;
+  }
+
+  if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl);
+  state.isChatBusy = false;
+  if (sendBtn) sendBtn.disabled = false;
+
+  const statusBar = document.getElementById('aiStatusBar');
+  if (statusBar) setTrustedHtml(statusBar, renderAiStatusBarInner(lang, state.profile.chatHistory.length + 1, usedOfflineFallback));
+
+  const aiMsg = { role: 'ai', text: replyText.slice(0, MAX_CHAT_CHARS), videos: videos };
+  pushChatMessage(aiMsg);
+  appendChatMessageNode(aiMsg, lang);
+  saveState(true);
+}
+
+  const inp = /** @type {HTMLInputElement|null} */ (document.getElementById('chatInput'));
   if (inp) inp.value = '';
   const counter = document.getElementById('chatCharCounter');
   if (counter) counter.textContent = t(lang, 'chatCharCount', { count: 0 });
 
   if (state.profile.chatHistory.length === 1) {
     const chatBox = document.getElementById('chatBox');
-    if (chatBox) chatBox.innerHTML = '';
+    if (chatBox) setTrustedHtml(chatBox, '');
   }
   appendChatMessageNode(userMsg, lang);
 
@@ -462,56 +502,16 @@ async function processChatQuestion(rawQuestion, forceOffline) {
   const videos = ai.getYouTubeRecommendations(clean, state.profile, fresh.matchResult, lang);
 
   if (!forceOffline) {
-    state.isChatBusy = true;
-    const sendBtn = document.getElementById('chatSendBtn');
-    if (sendBtn) sendBtn.disabled = true;
-
-    const chatBox = document.getElementById('chatBox');
-    let thinkingEl = null;
-    if (chatBox) {
-      thinkingEl = document.createElement('div');
-      thinkingEl.className = 'bubble ai chat-thinking';
-      thinkingEl.textContent = t(lang, 'chatThinking');
-      chatBox.appendChild(thinkingEl);
-      chatBox.scrollTop = chatBox.scrollHeight;
-    }
-
-    let replyText = '';
-    let usedOfflineFallback = false;
-    try {
-      replyText = await ai.askGeminiDefault(clean, state.profile, fresh.matchResult, fresh.roadmap, fresh.deadlines, lang, priorHistory);
-    } catch (err) {
-      usedOfflineFallback = true;
-      const offlineAnswer = ai.generateCompanionReply(clean, state.profile, fresh.matchResult, fresh.roadmap, fresh.deadlines, lang, priorHistory);
-      replyText = t(lang, 'chatFallbackNotice') + '\n\n' + offlineAnswer;
-    }
-
-    if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl);
-    state.isChatBusy = false;
-    if (sendBtn) sendBtn.disabled = false;
-
-    const statusBar = document.getElementById('aiStatusBar');
-    if (statusBar) statusBar.innerHTML = renderAiStatusBarInner(lang, state.profile.chatHistory.length + 1, usedOfflineFallback);
-
-    const aiMsg = { role: 'ai', text: replyText.slice(0, MAX_CHAT_CHARS), videos: videos };
-    state.profile.chatHistory.push(aiMsg);
-    if (state.profile.chatHistory.length > MAX_CHAT_MESSAGES) {
-      state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
-    }
-    appendChatMessageNode(aiMsg, lang);
-    saveState(true);
+    await fetchAndAppendLiveReply(ai, clean, fresh, lang, priorHistory, videos);
     return;
   }
 
   const reply = ai.generateCompanionReply(clean, state.profile, fresh.matchResult, fresh.roadmap, fresh.deadlines, lang, priorHistory);
   const aiMsg = { role: 'ai', text: reply.slice(0, MAX_CHAT_CHARS), videos: videos };
-  state.profile.chatHistory.push(aiMsg);
-  if (state.profile.chatHistory.length > MAX_CHAT_MESSAGES) {
-    state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
-  }
+  pushChatMessage(aiMsg);
   appendChatMessageNode(aiMsg, lang);
   const statusBar = document.getElementById('aiStatusBar');
-  if (statusBar) statusBar.innerHTML = renderAiStatusBarInner(lang, state.profile.chatHistory.length, true);
+  if (statusBar) setTrustedHtml(statusBar, renderAiStatusBarInner(lang, state.profile.chatHistory.length, true));
   saveState(true);
 }
 
@@ -543,7 +543,7 @@ async function regenerateWeeklyPlan() {
   saveState(true, true);
   const refreshed = getComputed('dashboard');
   const card = document.getElementById('weeklyPlanCard');
-  if (card) card.innerHTML = renderWeeklyPlanCardInner(state.profile, refreshed, state.isPlanBusy, state.showCompletedWeekly);
+  if (card) setTrustedHtml(card, renderWeeklyPlanCardInner(state.profile, refreshed, state.isPlanBusy, state.showCompletedWeekly));
 }
 
 function render(options) {
@@ -557,52 +557,55 @@ function render(options) {
   if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('test') === '1') {
     if (document.body) document.body.classList.remove('is-landing');
     import('../tests/self-tests.js').then(async function (mod) {
-      mainEl.innerHTML = await mod.runSelfTests();
+      setTrustedHtml(mainEl, await mod.runSelfTests());
       if (options && options.focusHeading) focusAndAnnounceHeading();
     }).catch(function (err) {
-      mainEl.innerHTML = '<div class="card"><pre class="test-fail">' + escapeHtml(err && err.stack ? err.stack : String(err)) + '</pre></div>';
+      setTrustedHtml(mainEl, '<div class="card"><pre class="test-fail">' + escapeHtml(err && err.stack ? err.stack : String(err)) + '</pre></div>');
     });
     return;
   }
 
-  switch (state.view) {
-    case 'landing': mainEl.innerHTML = renderLandingHtml(c.lang); break;
-    case 'profile': mainEl.innerHTML = renderProfileHtml(state.profile, c); break;
-    case 'quiz':
-      mainEl.innerHTML = state.quizMatchesSubTab === 'matches'
-        ? renderMatchesHtml(state.profile, c)
-        : renderQuizHtml(state.profile, c, state.quizIndex, state.quizShowAll);
-      break;
-    case 'matches': mainEl.innerHTML = renderMatchesHtml(state.profile, c); break;
-    case 'roadmap': mainEl.innerHTML = renderRoadmapHtml(state.profile, c, state.showCompletedRoadmap); break;
-    case 'deadlines':
-      mainEl.innerHTML = state.opportunitiesSubTab === 'opportunities'
-        ? renderOpportunitiesHtml(c)
-        : renderDeadlinesHtml(state.profile, c, state.deadlineFilter);
-      break;
-    case 'opportunities': mainEl.innerHTML = renderOpportunitiesHtml(c); break;
-    case 'chat': {
-      const initChatData = aiModuleCache
-        ? {
-            starters: aiModuleCache.getStarterQuestions(c.lang),
-            initialReply: aiModuleCache.generateCompanionReply('overview', state.profile, c.matchResult, c.roadmap, c.deadlines, c.lang, []),
-            initialVideos: aiModuleCache.getYouTubeRecommendations('overview', state.profile, c.matchResult, c.lang)
-          }
-        : { starters: [], initialReply: '', initialVideos: [] };
-      mainEl.innerHTML = renderChatHtml(state.profile, c, state.pendingConsentQuestion, state.chatAlert, LANG_NATIVE_MAP, initChatData);
-      const chatBox = document.getElementById('chatBox');
-      if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
-      if (!aiModuleCache) {
-        loadAiModule().then(function () {
-          if (state.view === 'chat') render({ focusHeading: false });
-        }).catch(function () {});
+function renderChatView(mainEl, c) {
+  const initChatData = aiModuleCache
+    ? {
+        starters: aiModuleCache.getStarterQuestions(c.lang),
+        initialReply: aiModuleCache.generateCompanionReply('overview', state.profile, c.matchResult, c.roadmap, c.deadlines, c.lang, []),
+        initialVideos: aiModuleCache.getYouTubeRecommendations('overview', state.profile, c.matchResult, c.lang)
       }
-      break;
-    }
-    case 'parent': mainEl.innerHTML = renderParentHtml(state.profile, c); break;
-    case 'dashboard':
-    default: mainEl.innerHTML = renderDashboardHtml(state.profile, c, state.isPlanBusy, state.showCompletedWeekly); break;
+    : { starters: [], initialReply: '', initialVideos: [] };
+  setTrustedHtml(mainEl, renderChatHtml(state.profile, c, state.pendingConsentQuestion, state.chatAlert, LANG_NATIVE_MAP, initChatData));
+  const chatBox = document.getElementById('chatBox');
+  if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+  if (!aiModuleCache) {
+    loadAiModule().then(function () {
+      if (state.view === 'chat') render({ focusHeading: false });
+    }).catch(function () {});
   }
+}
+
+const VIEW_RENDERERS = {
+  landing: function (mainEl, c) { setTrustedHtml(mainEl, renderLandingHtml(c.lang)); },
+  profile: function (mainEl, c) { setTrustedHtml(mainEl, renderProfileHtml(state.profile, c)); },
+  quiz: function (mainEl, c) {
+    setTrustedHtml(mainEl, state.quizMatchesSubTab === 'matches'
+      ? renderMatchesHtml(state.profile, c)
+      : renderQuizHtml(state.profile, c, state.quizIndex, state.quizShowAll));
+  },
+  matches: function (mainEl, c) { setTrustedHtml(mainEl, renderMatchesHtml(state.profile, c)); },
+  roadmap: function (mainEl, c) { setTrustedHtml(mainEl, renderRoadmapHtml(state.profile, c, state.showCompletedRoadmap)); },
+  deadlines: function (mainEl, c) {
+    setTrustedHtml(mainEl, state.opportunitiesSubTab === 'opportunities'
+      ? renderOpportunitiesHtml(c)
+      : renderDeadlinesHtml(state.profile, c, state.deadlineFilter));
+  },
+  opportunities: function (mainEl, c) { setTrustedHtml(mainEl, renderOpportunitiesHtml(c)); },
+  chat: renderChatView,
+  parent: function (mainEl, c) { setTrustedHtml(mainEl, renderParentHtml(state.profile, c)); },
+  dashboard: function (mainEl, c) { setTrustedHtml(mainEl, renderDashboardHtml(state.profile, c, state.isPlanBusy, state.showCompletedWeekly)); }
+};
+
+  const renderer = VIEW_RENDERERS[state.view] || VIEW_RENDERERS.dashboard;
+  renderer(mainEl, c);
 
   if (options && options.focusHeading) {
     focusAndAnnounceHeading();
@@ -624,7 +627,7 @@ function updateQuizNodesInPlace() {
   if (fill) fill.className = 'progress-fill ' + ('w-' + Math.round(pctDone / 5) * 5);
 
   const traitsArea = document.getElementById('quizTraitsArea');
-  if (traitsArea) traitsArea.innerHTML = renderQuizTraitBarsHtml(quiz, lang);
+  if (traitsArea) setTrustedHtml(traitsArea, renderQuizTraitBarsHtml(quiz, lang));
 }
 
 function handleLiveSandboxSlider(slider) {
@@ -647,13 +650,13 @@ function handleLiveSandboxSlider(slider) {
   const updated = getComputed('dashboard');
   const area = document.getElementById('livePreviewArea');
   if (area) {
-    area.innerHTML = renderLivePreviewHtml(updated);
+    setTrustedHtml(area, renderLivePreviewHtml(updated));
     area.classList.remove('live-pulse');
     void area.offsetWidth;
     area.classList.add('live-pulse');
   }
   const wpCard = document.getElementById('weeklyPlanCard');
-  if (wpCard) wpCard.innerHTML = renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly);
+  if (wpCard) setTrustedHtml(wpCard, renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly));
   if (wasExample) renderStatusBanner(updated);
 }
 
@@ -687,6 +690,243 @@ function selectQuizOption(quizOpt, shouldAdvance) {
   updateQuizNodesInPlace();
 }
 
+const ACTION_HANDLERS = {
+  loadExample: function () { loadExampleProfile(); },
+  landingStart: function () { navigateTo('profile'); },
+  landingDemo: function () { state.view = 'dashboard'; loadExampleProfile(); },
+  saveToQuiz: function () { saveState(false, true); navigateTo('quiz'); },
+  regenWeeklyPlan: function () { regenerateWeeklyPlan(); },
+  toggleCompletedWeekly: function () {
+    state.showCompletedWeekly = !state.showCompletedWeekly;
+    const wpCard = document.getElementById('weeklyPlanCard');
+    if (wpCard) setTrustedHtml(wpCard, renderWeeklyPlanCardInner(state.profile, getComputed('dashboard'), state.isPlanBusy, state.showCompletedWeekly));
+  },
+  toggleCompletedRoadmap: function () {
+    state.showCompletedRoadmap = !state.showCompletedRoadmap;
+    render({ focusHeading: false });
+  }
+};
+
+function handleActionClick(target) {
+  const actionBtn = target.closest('[data-action]');
+  if (!actionBtn) return false;
+  const act = actionBtn.getAttribute('data-action');
+  if (act && ACTION_HANDLERS[act]) ACTION_HANDLERS[act]();
+  return true;
+}
+
+function handleProfileControlClick(main, target) {
+  const clearBtn = target.closest('[data-clear-mark]');
+  if (clearBtn) {
+    const id = clearBtn.getAttribute('data-clear-mark');
+    markCustomEdited();
+    state.profile.marks[id] = '';
+    saveState(true, false);
+    const numInp = /** @type {HTMLInputElement|null} */ (document.getElementById('num_' + id));
+    if (numInp) numInp.value = '';
+    const rngInp = /** @type {HTMLInputElement|null} */ (main.querySelector('[data-range-mark="' + id + '"]'));
+    if (rngInp) rngInp.value = String(DEFAULT_SLIDER_MARK);
+    return true;
+  }
+  const budgetBtn = target.closest('[data-budget]');
+  if (budgetBtn) {
+    markCustomEdited();
+    state.profile.budget = budgetBtn.getAttribute('data-budget');
+    saveState(true, false);
+    main.querySelectorAll('[data-budget]').forEach(function (b) {
+      const sel = b === budgetBtn;
+      b.classList.toggle('active', sel);
+      b.setAttribute('aria-pressed', String(sel));
+    });
+    return true;
+  }
+  const awayBtn = target.closest('[data-away]');
+  if (awayBtn) {
+    markCustomEdited();
+    state.profile.awayFromHome = awayBtn.getAttribute('data-away');
+    saveState(true, false);
+    main.querySelectorAll('[data-away]').forEach(function (b) {
+      const sel = b === awayBtn;
+      b.classList.toggle('active', sel);
+      b.setAttribute('aria-pressed', String(sel));
+    });
+    return true;
+  }
+  return false;
+}
+
+function handleQuizAndMatchClick(target) {
+  const quizOpt = target.closest('[data-q]');
+  if (quizOpt) { selectQuizOption(quizOpt, true); return true; }
+  if (target.closest('#toggleQuizModeBtn')) {
+    state.quizShowAll = !state.quizShowAll;
+    render({ focusHeading: false });
+    return true;
+  }
+  if (target.closest('#resetQuizBtn')) {
+    markCustomEdited();
+    state.profile.quizAnswers = {};
+    state.quizIndex = 0;
+    saveState(true, true);
+    render({ focusHeading: false });
+    return true;
+  }
+  if (target.closest('#quizPrevBtn')) {
+    if (state.quizIndex > 0) { state.quizIndex--; render({ focusHeading: false }); }
+    return true;
+  }
+  if (target.closest('#quizNextBtn')) {
+    if (state.quizIndex < QUIZ_QUESTIONS.length - 1) { state.quizIndex++; render({ focusHeading: false }); }
+    return true;
+  }
+  const chooseStreamBtn = target.closest('[data-choose-stream]');
+  if (chooseStreamBtn) {
+    state.profile.chosenStream = chooseStreamBtn.getAttribute('data-choose-stream');
+    saveState(false, true);
+    render({ focusHeading: false });
+    return true;
+  }
+  const openRoadmapBtn = target.closest('[data-open-roadmap]');
+  if (openRoadmapBtn) {
+    state.profile.chosenStream = openRoadmapBtn.getAttribute('data-open-roadmap');
+    saveState(true, true);
+    navigateTo('roadmap');
+    return true;
+  }
+  return false;
+}
+
+function handleChatAndMiscClick(target) {
+  const dlFilterBtn = target.closest('[data-dl-filter]');
+  if (dlFilterBtn) { state.deadlineFilter = dlFilterBtn.getAttribute('data-dl-filter'); render({ focusHeading: false }); return; }
+  const starterBtn = target.closest('[data-starter]');
+  if (starterBtn) { processChatQuestion(starterBtn.getAttribute('data-starter'), false); return; }
+  if (target.closest('#consentAllowBtn')) {
+    setGeminiConsent(true);
+    const pending = state.pendingConsentQuestion;
+    state.pendingConsentQuestion = null;
+    render({ focusHeading: false });
+    if (pending) processChatQuestion(pending, false);
+    return;
+  }
+  if (target.closest('#consentCancelBtn')) {
+    const pending = state.pendingConsentQuestion;
+    state.pendingConsentQuestion = null;
+    render({ focusHeading: false });
+    if (pending) processChatQuestion(pending, true);
+    return;
+  }
+  if (target.closest('#clearChatBtn')) {
+    state.profile.chatHistory = [];
+    state.pendingConsentQuestion = null;
+    state.lastChatSendAt = 0;
+    showChatAlert('');
+    saveState(true, true);
+    render({ focusHeading: false });
+    return;
+  }
+  if (target.closest('#printSummaryBtn')) window.print();
+}
+
+function handleMainInput(main, target) {
+  if (target.id === 'liveMathsSlider' || target.id === 'liveSciSlider') { handleLiveSandboxSlider(target); return; }
+  if (target.id === 'chatInput') {
+    const cntEl = document.getElementById('chatCharCounter');
+    const len = target.value.length;
+    if (cntEl) cntEl.textContent = t(state.profile.language, 'chatCharCount', { count: len });
+    if (state.chatAlert && len <= MAX_CHAT_INPUT_CHARS) showChatAlert('');
+    return;
+  }
+  if (target.id === 'profName') {
+    markCustomEdited();
+    state.profile.name = target.value.slice(0, MAX_NAME_CHARS);
+    saveState(true, false);
+    return;
+  }
+  if (target.hasAttribute('data-range-mark')) {
+    const id = target.getAttribute('data-range-mark');
+    const numInput = /** @type {HTMLInputElement|null} */ (document.getElementById('num_' + id));
+    if (numInput) numInput.value = target.value;
+    const wasExample = state.profile.isExample;
+    markCustomEdited();
+    state.profile.marks[id] = Number(target.value);
+    saveState(true, false);
+    if (wasExample) renderStatusBanner(getComputed('profile'));
+    return;
+  }
+  if (target.hasAttribute('data-num-mark')) {
+    const id = target.getAttribute('data-num-mark');
+    const raw = target.value.trim();
+    const wasExample = state.profile.isExample;
+    markCustomEdited();
+    if (raw === '') {
+      state.profile.marks[id] = '';
+    } else {
+      const clamped = Math.max(0, Math.min(100, Number(raw)));
+      state.profile.marks[id] = Number.isNaN(clamped) ? '' : Math.round(clamped);
+      const slider = /** @type {HTMLInputElement|null} */ (main.querySelector('[data-range-mark="' + id + '"]'));
+      if (slider && state.profile.marks[id] !== '') slider.value = String(state.profile.marks[id]);
+    }
+    saveState(true, false);
+    if (wasExample) renderStatusBanner(getComputed('profile'));
+  }
+}
+
+function handleMainChange(target) {
+  if (target.id === 'liveQ12Select') {
+    markCustomEdited();
+    state.profile.quizAnswers.q12 = target.value;
+    saveState(true, false);
+    const updated = getComputed('dashboard');
+    const area = document.getElementById('livePreviewArea');
+    if (area) { setTrustedHtml(area, renderLivePreviewHtml(updated)); area.classList.remove('live-pulse'); void area.offsetWidth; area.classList.add('live-pulse'); }
+    const wpCard = document.getElementById('weeklyPlanCard');
+    if (wpCard) setTrustedHtml(wpCard, renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly));
+    return;
+  }
+  if (target.id === 'profState' || target.id === 'profBoard') {
+    markCustomEdited();
+    state.profile[target.id === 'profState' ? 'state' : 'board'] = target.value;
+    saveState(false, true);
+    renderStatusBanner(getComputed('profile'));
+    return;
+  }
+  if (target.id === 'profLang') { setLanguage(target.value); return; }
+  if (target.hasAttribute('data-rm-step')) {
+    const key = target.getAttribute('data-rm-step');
+    if (!state.profile.roadmapDone) state.profile.roadmapDone = {};
+    if (/** @type {HTMLInputElement} */ (target).checked) state.profile.roadmapDone[key] = true;
+    else delete state.profile.roadmapDone[key];
+    saveState(true, false);
+    render({ focusHeading: false });
+    return;
+  }
+  if (target.hasAttribute('data-wp-step')) {
+    const key = target.getAttribute('data-wp-step');
+    if (!state.profile.weeklyPlanDone) state.profile.weeklyPlanDone = {};
+    if (/** @type {HTMLInputElement} */ (target).checked) state.profile.weeklyPlanDone[key] = true;
+    else delete state.profile.weeklyPlanDone[key];
+    saveState(true, false);
+    const wpCard = document.getElementById('weeklyPlanCard');
+    if (wpCard) setTrustedHtml(wpCard, renderWeeklyPlanCardInner(state.profile, getComputed('dashboard'), state.isPlanBusy, state.showCompletedWeekly));
+  }
+}
+
+function handleQuizRadioKeydown(e) {
+  const radio = e.target.closest('[role="radio"]');
+  if (!radio) return;
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft') return;
+  const group = radio.closest('[role="radiogroup"]');
+  if (!group) return;
+  const radios = Array.prototype.slice.call(group.querySelectorAll('[role="radio"]'));
+  const curIdx = radios.indexOf(radio);
+  if (curIdx === -1) return;
+  e.preventDefault();
+  const delta = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+  const nextRadio = radios[(curIdx + delta + radios.length) % radios.length];
+  nextRadio.focus();
+  selectQuizOption(nextRadio, false);
+}
 function bindDelegatedEvents() {
   const main = document.getElementById('mainContent');
 
@@ -716,294 +956,21 @@ function bindDelegatedEvents() {
       return;
     }
 
-    const actionBtn = target.closest('[data-action]');
-    if (actionBtn) {
-      const act = actionBtn.getAttribute('data-action');
-      if (act === 'loadExample') {
-        loadExampleProfile();
-      } else if (act === 'landingStart') {
-        navigateTo('profile');
-      } else if (act === 'landingDemo') {
-        state.view = 'dashboard';
-        loadExampleProfile();
-      } else if (act === 'saveToQuiz') {
-        saveState(false, true);
-        navigateTo('quiz');
-      } else if (act === 'regenWeeklyPlan') {
-        regenerateWeeklyPlan();
-      } else if (act === 'toggleCompletedWeekly') {
-        state.showCompletedWeekly = !state.showCompletedWeekly;
-        const wpCard = document.getElementById('weeklyPlanCard');
-        if (wpCard) wpCard.innerHTML = renderWeeklyPlanCardInner(state.profile, getComputed('dashboard'), state.isPlanBusy, state.showCompletedWeekly);
-      } else if (act === 'toggleCompletedRoadmap') {
-        state.showCompletedRoadmap = !state.showCompletedRoadmap;
-        render({ focusHeading: false });
-      }
-      return;
-    }
-
-    const clearBtn = target.closest('[data-clear-mark]');
-    if (clearBtn) {
-      const id = clearBtn.getAttribute('data-clear-mark');
-      markCustomEdited();
-      state.profile.marks[id] = '';
-      saveState(true, false);
-      const numInp = document.getElementById('num_' + id);
-      if (numInp) numInp.value = '';
-      const rngInp = main.querySelector('[data-range-mark="' + id + '"]');
-      if (rngInp) rngInp.value = String(DEFAULT_SLIDER_MARK);
-      return;
-    }
-
-    const budgetBtn = target.closest('[data-budget]');
-    if (budgetBtn) {
-      markCustomEdited();
-      state.profile.budget = budgetBtn.getAttribute('data-budget');
-      saveState(true, false);
-      main.querySelectorAll('[data-budget]').forEach(function (b) {
-        const sel = b === budgetBtn;
-        b.classList.toggle('active', sel);
-        b.setAttribute('aria-pressed', String(sel));
-      });
-      return;
-    }
-
-    const awayBtn = target.closest('[data-away]');
-    if (awayBtn) {
-      markCustomEdited();
-      state.profile.awayFromHome = awayBtn.getAttribute('data-away');
-      saveState(true, false);
-      main.querySelectorAll('[data-away]').forEach(function (b) {
-        const sel = b === awayBtn;
-        b.classList.toggle('active', sel);
-        b.setAttribute('aria-pressed', String(sel));
-      });
-      return;
-    }
-
-    const quizOpt = target.closest('[data-q]');
-    if (quizOpt) {
-      selectQuizOption(quizOpt, true);
-      return;
-    }
-
-    if (target.closest('#toggleQuizModeBtn')) {
-      state.quizShowAll = !state.quizShowAll;
-      render({ focusHeading: false });
-      return;
-    }
-    if (target.closest('#resetQuizBtn')) {
-      markCustomEdited();
-      state.profile.quizAnswers = {};
-      state.quizIndex = 0;
-      saveState(true, true);
-      render({ focusHeading: false });
-      return;
-    }
-    if (target.closest('#quizPrevBtn')) {
-      if (state.quizIndex > 0) {
-        state.quizIndex--;
-        render({ focusHeading: false });
-      }
-      return;
-    }
-    if (target.closest('#quizNextBtn')) {
-      if (state.quizIndex < QUIZ_QUESTIONS.length - 1) {
-        state.quizIndex++;
-        render({ focusHeading: false });
-      }
-      return;
-    }
-
-    const chooseStreamBtn = target.closest('[data-choose-stream]');
-    if (chooseStreamBtn) {
-      state.profile.chosenStream = chooseStreamBtn.getAttribute('data-choose-stream');
-      saveState(false, true);
-      render({ focusHeading: false });
-      return;
-    }
-    const openRoadmapBtn = target.closest('[data-open-roadmap]');
-    if (openRoadmapBtn) {
-      state.profile.chosenStream = openRoadmapBtn.getAttribute('data-open-roadmap');
-      saveState(true, true);
-      navigateTo('roadmap');
-      return;
-    }
-
-    const dlFilterBtn = target.closest('[data-dl-filter]');
-    if (dlFilterBtn) {
-      state.deadlineFilter = dlFilterBtn.getAttribute('data-dl-filter');
-      render({ focusHeading: false });
-      return;
-    }
-
-    const starterBtn = target.closest('[data-starter]');
-    if (starterBtn) {
-      processChatQuestion(starterBtn.getAttribute('data-starter'), false);
-      return;
-    }
-    if (target.closest('#consentAllowBtn')) {
-      setGeminiConsent(true);
-      const pending = state.pendingConsentQuestion;
-      state.pendingConsentQuestion = null;
-      render({ focusHeading: false });
-      if (pending) processChatQuestion(pending, false);
-      return;
-    }
-    if (target.closest('#consentCancelBtn')) {
-      const pending = state.pendingConsentQuestion;
-      state.pendingConsentQuestion = null;
-      render({ focusHeading: false });
-      if (pending) processChatQuestion(pending, true);
-      return;
-    }
-    if (target.closest('#clearChatBtn')) {
-      state.profile.chatHistory = [];
-      state.pendingConsentQuestion = null;
-      state.lastChatSendAt = 0;
-      showChatAlert('');
-      saveState(true, true);
-      render({ focusHeading: false });
-      return;
-    }
-
-    if (target.closest('#printSummaryBtn')) {
-      window.print();
-    }
+    if (handleActionClick(target)) return;
+    if (handleProfileControlClick(main, target)) return;
+    if (handleQuizAndMatchClick(target)) return;
+    handleChatAndMiscClick(target);
   });
 
   main.addEventListener('input', function (e) {
-    const target = e.target;
-
-    if (target.id === 'liveMathsSlider' || target.id === 'liveSciSlider') {
-      handleLiveSandboxSlider(target);
-      return;
-    }
-
-    if (target.id === 'chatInput') {
-      const cntEl = document.getElementById('chatCharCounter');
-      const len = target.value.length;
-      if (cntEl) cntEl.textContent = t(state.profile.language, 'chatCharCount', { count: len });
-      if (state.chatAlert && len <= MAX_CHAT_INPUT_CHARS) showChatAlert('');
-      return;
-    }
-
-    if (target.id === 'profName') {
-      markCustomEdited();
-      state.profile.name = target.value.slice(0, MAX_NAME_CHARS);
-      saveState(true, false);
-      return;
-    }
-
-    if (target.hasAttribute('data-range-mark')) {
-      const id = target.getAttribute('data-range-mark');
-      const numInput = document.getElementById('num_' + id);
-      if (numInput) numInput.value = target.value;
-      const wasExample = state.profile.isExample;
-      markCustomEdited();
-      state.profile.marks[id] = Number(target.value);
-      saveState(true, false);
-      if (wasExample) renderStatusBanner(getComputed('profile'));
-      return;
-    }
-
-    if (target.hasAttribute('data-num-mark')) {
-      const id = target.getAttribute('data-num-mark');
-      const raw = target.value.trim();
-      const wasExample = state.profile.isExample;
-      markCustomEdited();
-      if (raw === '') {
-        state.profile.marks[id] = '';
-      } else {
-        const clamped = Math.max(0, Math.min(100, Number(raw)));
-        state.profile.marks[id] = Number.isNaN(clamped) ? '' : Math.round(clamped);
-        const slider = main.querySelector('[data-range-mark="' + id + '"]');
-        if (slider && state.profile.marks[id] !== '') slider.value = state.profile.marks[id];
-      }
-      saveState(true, false);
-      if (wasExample) renderStatusBanner(getComputed('profile'));
-    }
+    handleMainInput(main, /** @type {HTMLInputElement} */ (e.target));
   });
 
   main.addEventListener('change', function (e) {
-    const target = e.target;
-
-    if (target.id === 'liveQ12Select') {
-      markCustomEdited();
-      state.profile.quizAnswers.q12 = target.value;
-      saveState(true, false);
-      const updated = getComputed('dashboard');
-      const area = document.getElementById('livePreviewArea');
-      if (area) {
-        area.innerHTML = renderLivePreviewHtml(updated);
-        area.classList.remove('live-pulse');
-        void area.offsetWidth;
-        area.classList.add('live-pulse');
-      }
-      const wpCard = document.getElementById('weeklyPlanCard');
-      if (wpCard) wpCard.innerHTML = renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly);
-      return;
-    }
-
-    if (target.id === 'profState') {
-      markCustomEdited();
-      state.profile.state = target.value;
-      saveState(false, true);
-      renderStatusBanner(getComputed('profile'));
-      return;
-    }
-
-    if (target.id === 'profBoard') {
-      markCustomEdited();
-      state.profile.board = target.value;
-      saveState(false, true);
-      renderStatusBanner(getComputed('profile'));
-      return;
-    }
-
-    if (target.id === 'profLang') {
-      setLanguage(target.value);
-      return;
-    }
-
-    if (target.hasAttribute('data-rm-step')) {
-      const key = target.getAttribute('data-rm-step');
-      if (!state.profile.roadmapDone) state.profile.roadmapDone = {};
-      if (target.checked) state.profile.roadmapDone[key] = true;
-      else delete state.profile.roadmapDone[key];
-      saveState(true, false);
-      render({ focusHeading: false });
-      return;
-    }
-
-    if (target.hasAttribute('data-wp-step')) {
-      const key = target.getAttribute('data-wp-step');
-      if (!state.profile.weeklyPlanDone) state.profile.weeklyPlanDone = {};
-      if (target.checked) state.profile.weeklyPlanDone[key] = true;
-      else delete state.profile.weeklyPlanDone[key];
-      saveState(true, false);
-      const wpCard = document.getElementById('weeklyPlanCard');
-      if (wpCard) wpCard.innerHTML = renderWeeklyPlanCardInner(state.profile, getComputed('dashboard'), state.isPlanBusy, state.showCompletedWeekly);
-    }
+    handleMainChange(/** @type {HTMLInputElement|HTMLSelectElement} */ (e.target));
   });
 
-  main.addEventListener('keydown', function (e) {
-    const radio = e.target.closest('[role="radio"]');
-    if (!radio) return;
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft') return;
-    const group = radio.closest('[role="radiogroup"]');
-    if (!group) return;
-    const radios = Array.prototype.slice.call(group.querySelectorAll('[role="radio"]'));
-    const curIdx = radios.indexOf(radio);
-    if (curIdx === -1) return;
-    e.preventDefault();
-    const delta = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
-    const nextIdx = (curIdx + delta + radios.length) % radios.length;
-    const nextRadio = radios[nextIdx];
-    nextRadio.focus();
-    selectQuizOption(nextRadio, false);
-  });
-
+  main.addEventListener('keydown', handleQuizRadioKeydown);
   main.addEventListener('submit', function (e) {
     if (e.target && e.target.id === 'chatForm') {
       e.preventDefault();

@@ -55,53 +55,62 @@ export function getYouTubeRecommendations(question, profile, matchResult, lang) 
       });
     };
 
-    if (/python|coding|program|software|web|html|css|javascript|app dev|ai|machine learning|data science|cyber/i.test(q)) {
-      add('Python & Coding for Beginners (Class 10–11)', 'शुरुआती Python और कोडिंग कोर्स', 'బిగినర్స్ Python & కోడింగ్', 'தொடக்க Python & கோடிங்', 'Python full course for beginners', 'CodeWithHarry / Apna College');
-      add('How Software & AI Careers Actually Work in India', 'सॉफ्टवेयर और AI करियर की सच्चाई', 'సాఫ్ట్‌వేర్ & AI కెరీర్ వివరాలు', 'மென்பொருள் & AI தொழில் வழிகாட்டி', 'Software engineering vs AI roadmap for students India', 'Ishaan Sharma / Harkirat');
-    }
-    if (/physics|motion|force|newton|electricity|optics|kinematics|numerical/i.test(q)) {
-      add('Class 11 Physics Foundation (Units, Vectors & Motion)', 'कक्षा 11 भौतिकी आधार (वेक्टर्स व गति)', '11వ తరగతి ఫిజిక్స్ బేసిక్స్', '11-ஆம் வகுப்பு இயற்பியல் அடிப்படை', 'Class 11 Physics Kinematics basic concepts NCERT', 'Physics Wallah / Khan Academy India');
-    }
-    if (/math|algebra|trigonometry|calculus|quadratic|geometry|equation/i.test(q)) {
-      add('Bridge Maths: Class 10 to Class 11 (Algebra & Trigonometry)', 'कक्षा 10 से 11 गणित ब्रिज (बीजगणित व त्रिकोणमिति)', '10 నుండి 11 గణితం బ్రిడ్జ్', '10 முதல் 11 கணிதப் பாலம்', 'Basic Maths for Class 11 Trigonometry Logarithms NCERT', 'Mohit Tyagi / Khan Academy India');
-    }
-    if (/chem|mole|organic|reaction|periodic|acid|atom/i.test(q)) {
-      add('Chemistry Mole Concept & Bonding Made Simple', 'रसायन विज्ञान: मोल कॉन्सेप्ट आसान भाषा में', 'కెమిస్ట్రీ మోల్ కాన్సెప్ట్ సులభంగా', 'வேதியியல் மோல் கருத்து எளிமையாக', 'Mole concept Class 11 Chemistry NCERT one shot', 'NCERT Official / Pankaj Sir');
-    }
-    if (/bio|neet|doctor|mbbs|cell|genetics|anatomy|medical|nursing|pharm/i.test(q)) {
-      add('NCERT Biology Line-by-Line Strategy + Allied Medical Careers', 'NCERT जीवविज्ञान रणनीति व मेडिकल विकल्प', 'NCERT బయాలజీ & మెడికల్ కెరీర్లు', 'NCERT உயிரியல் & மருத்துவ வாய்ப்புகள்', 'Class 11 Biology Cell NCERT + medical courses without MBBS', 'NCERT Official / Vedantu');
-    }
-    if (/mpc|pcm|jee|engineering|btech/i.test(q) || /पीसीएम|एमपीसी/.test(question || '')) {
-      add('PCM / MPC Reality Check: JEE vs ' + st.engExam + ' vs B.Sc', 'PCM की सच्चाई: JEE बनाम ' + st.engExam, 'MPC వాస్తవాలు: JEE vs ' + st.engExam, 'PCM உண்மை: JEE vs ' + st.engExam, 'Class 11 PCM stream subjects career options India', 'Vedantu / Unacademy Class 11');
-    }
-    if (/commerce|ca|account|finance|stock|business|bba|eco/i.test(q) || /कॉमर्स|व्यापार/.test(question || '')) {
-      add('Class 11 Accountancy & Commerce Career Roadmap (CA / Finance / BBA)', 'कक्षा 11 अकाउंटेंसी व कॉमर्स करियर', '11వ తరగతి అకౌంటెన్సీ & కామర్స్ కెరీర్', '11-ஆம் வகுப்பு கணக்குப்பதிவியல் & வணிகம்', 'Class 11 Accountancy introduction + Commerce career options', 'CA Parag Gupta / Rajat Arora');
-    }
-    if (/law|clat|arts|humanities|upsc|ias|civil service|psychology|journalism/i.test(q)) {
-      add('CLAT, Humanities & Law / Psychology Career Guide', 'CLAT, लॉ और मानविकी करियर मार्गदर्शक', 'CLAT, లా & హ్యుమానిటీస్ కెరీర్', 'CLAT, சட்டம் & கலைப் பிரிவு வழிகாட்டி', 'CLAT preparation after 10th and Humanities career options', 'Finology Legal / LegalEdge');
-    }
-    if (/design|nata|nid|uceed|arch|ux|ui|art|sketch/i.test(q)) {
-      add('Design & Architecture Careers (NID / UCEED / NATA / UI-UX)', 'डिज़ाइन और आर्किटेक्चर (NID / UCEED / NATA)', 'డిజైన్ & ఆర్కిటెక్చర్ (NID / NATA)', 'வடிவமைப்பு & கட்டிடக்கலை (NID / NATA)', 'NID UCEED NATA preparation and UI UX design roadmap', 'Kaphal Studio / Design Pilot');
-    }
-    if (/polytechnic|diploma|iti|naps|vocational|electrician|solar|mech|trade/i.test(q) || /पॉलिटेक्निक|आईटीआई/.test(question || '')) {
-      add(st.polyExam + ' & Polytechnic vs Class 11–12 Explained', 'पॉलिटेक्निक बनाम 11वीं-12वीं और ' + st.polyExam, 'పాలిటెక్నిక్ vs ఇంటర్ & ' + st.polyExam, 'பாலிடெக்னிக் vs 11-12 & ' + st.polyExam, 'Polytechnic vs 11th 12th lateral entry BTech explained', 'Raceva Academy / State DTE');
-      add('Govt ITI Trades & NAPS Paid Apprenticeship Guide', 'सरकारी ITI ट्रेड और NAPS अप्रेंटिसशिप', 'ప్రభుత్వ ITI & NAPS అప్రెంటిస్‌షిప్', 'அரசு ITI & NAPS பயிற்சி வழிகாட்டி', 'ITI course and NAPS apprenticeship India guide', 'Bharat Skills / Skill India');
-    }
-    if (/nda|defence|army|navy|air force/i.test(q)) {
-      add('UPSC NDA After Class 10/12: Maths, GAT & SSB Guide', 'UPSC NDA तैयारी: गणित, GAT और SSB', 'UPSC NDA తయారీ మార్గదర్శి', 'UPSC NDA தேர்வு வழிகாட்டி', 'How to prepare for NDA from Class 11', 'Defence Wallah / Major Kalshi');
-    }
-    if (/study|plan|week|focus|procrastinat|memor|time|exam|score|low marks/i.test(q) || /प्लान|सप्ताह|ప్రాక్టీస్|திட்டம்/.test(question || '')) {
-      add('Active Recall & Spaced Repetition for Class 11–12', 'कक्षा 11-12 के लिए Active Recall पढ़ाई तकनीक', '11-12వ తరగతి చదువు టెక్నిక్స్', '11-12ஆம் வகுப்பு படிப்பு முறைகள்', 'How to study effectively active recall spaced repetition students', 'Ali Abdaal / Tharun Speaks');
-    }
-    if (/parent|convince|family|scholarship|budget|cuet/i.test(q)) {
-      add('CUET UG & National/State Scholarships After Class 10–12', 'CUET UG और सरकारी छात्रवृत्तियाँ कैसे पाएं', 'CUET UG & ప్రభుత్వ స్కాలర్‌షిప్‌లు', 'CUET UG & அரசு கல்வி உதவித்தொகைகள்', 'CUET UG explained and NSP post matric scholarship guide', 'CUET Adda247 / Official NSP');
-    }
-    if (/hackathon|competition|inspire|manak|atl marathon|buildathon|olympiad/i.test(q) || /हैकाथॉन|హ్యాకథాన్|ஹேக்கத்தான்/.test(question || '')) {
-      add('ATL Marathon & INSPIRE-MANAK Hackathons Guide (Classes 6–12)', 'ATL मैराथन व INSPIRE-MANAK हैकाथॉन गाइड', 'ATL మారథాన్ & INSPIRE-MANAK హ్యాకథాన్‌లు', 'ATL மாரத்தான் & INSPIRE-MANAK ஹேக்கத்தான் வழிகாட்டி', 'ATL Marathon and INSPIRE MANAK science coding hackathon India students', 'NITI Aayog AIM / Vigyan Setu');
-    }
-    if (/intern|apprentice|shadow|summer camp|exposure|workshop/i.test(q) || /इंटर्नशिप|ఇంటర్న్‌షిప్|இன்டர்ன்ஷிப்/.test(question || '')) {
-      add('High-School Internships, IIT Outreach & NAPS Apprenticeships', 'कक्षा 10-12 इंटर्नशिप, IIT कैंप और NAPS अप्रेंटिसशिप', 'హై-స్కూల్ ఇంటర్న్‌షిప్‌లు & NAPS అప్రెంటిస్‌షిప్', 'பள்ளி மாணவர் இன்டர்ன்ஷிப் & NAPS பயிற்சி', 'High school internships summer research programs India and NAPS apprenticeship', 'CareerOS Youth / Skill India');
-    }
+    const YT_RULES = [
+      { re: /python|coding|program|software|web|html|css|javascript|app dev|ai|machine learning|data science|cyber/i, items: [
+        ['Python & Coding for Beginners (Class 10–11)', 'शुरुआती Python और कोडिंग कोर्स', 'బిగినర్స్ Python & కోడింగ్', 'தொடக்க Python & கோடிங்', 'Python full course for beginners', 'CodeWithHarry / Apna College'],
+        ['How Software & AI Careers Actually Work in India', 'सॉफ्टवेयर और AI करियर की सच्चाई', 'సాఫ్ట్‌వేర్ & AI కెరీర్ వివరాలు', 'மென்பொருள் & AI தொழில் வழிகாட்டி', 'Software engineering vs AI roadmap for students India', 'Ishaan Sharma / Harkirat']
+      ]},
+      { re: /physics|motion|force|newton|electricity|optics|kinematics|numerical/i, items: [
+        ['Class 11 Physics Foundation (Units, Vectors & Motion)', 'कक्षा 11 भौतिकी आधार (वेक्टर्स व गति)', '11వ తరగతి ఫిజిక్స్ బేసిక్స్', '11-ஆம் வகுப்பு இயற்பியல் அடிப்படை', 'Class 11 Physics Kinematics basic concepts NCERT', 'Physics Wallah / Khan Academy India']
+      ]},
+      { re: /math|algebra|trigonometry|calculus|quadratic|geometry|equation/i, items: [
+        ['Bridge Maths: Class 10 to Class 11 (Algebra & Trigonometry)', 'कक्षा 10 से 11 गणित ब्रिज (बीजगणित व त्रिकोणमिति)', '10 నుండి 11 గణితం బ్రిడ్జ్', '10 முதல் 11 கணிதப் பாலம்', 'Basic Maths for Class 11 Trigonometry Logarithms NCERT', 'Mohit Tyagi / Khan Academy India']
+      ]},
+      { re: /chem|mole|organic|reaction|periodic|acid|atom/i, items: [
+        ['Chemistry Mole Concept & Bonding Made Simple', 'रसायन विज्ञान: मोल कॉन्सेप्ट आसान भाषा में', 'కెమిస్ట్రీ మోల్ కాన్సెప్ట్ సులభంగా', 'வேதியியல் மோல் கருத்து எளிமையாக', 'Mole concept Class 11 Chemistry NCERT one shot', 'NCERT Official / Pankaj Sir']
+      ]},
+      { re: /bio|neet|doctor|mbbs|cell|genetics|anatomy|medical|nursing|pharm/i, items: [
+        ['NCERT Biology Line-by-Line Strategy + Allied Medical Careers', 'NCERT जीवविज्ञान रणनीति व मेडिकल विकल्प', 'NCERT బయాలజీ & మెడికల్ కెరీర్లు', 'NCERT உயிரியல் & மருத்துவ வாய்ப்புகள்', 'Class 11 Biology Cell NCERT + medical courses without MBBS', 'NCERT Official / Vedantu']
+      ]},
+      { re: /mpc|pcm|jee|engineering|btech/i, rawRe: /पीसीएम|एमपीसी/, items: [
+        ['PCM / MPC Reality Check: JEE vs ' + st.engExam + ' vs B.Sc', 'PCM की सच्चाई: JEE बनाम ' + st.engExam, 'MPC వాస్తవాలు: JEE vs ' + st.engExam, 'PCM உண்மை: JEE vs ' + st.engExam, 'Class 11 PCM stream subjects career options India', 'Vedantu / Unacademy Class 11']
+      ]},
+      { re: /commerce|ca|account|finance|stock|business|bba|eco/i, rawRe: /कॉमर्स|व्यापार/, items: [
+        ['Class 11 Accountancy & Commerce Career Roadmap (CA / Finance / BBA)', 'कक्षा 11 अकाउंटेंसी व कॉमर्स करियर', '11వ తరగతి అకౌంటెన్సీ & కామర్స్ కెరీర్', '11-ஆம் வகுப்பு கணக்குப்பதிவியல் & வணிகம்', 'Class 11 Accountancy introduction + Commerce career options', 'CA Parag Gupta / Rajat Arora']
+      ]},
+      { re: /law|clat|arts|humanities|upsc|ias|civil service|psychology|journalism/i, items: [
+        ['CLAT, Humanities & Law / Psychology Career Guide', 'CLAT, लॉ और मानविकी करियर मार्गदर्शक', 'CLAT, లా & హ్యుమానిటీస్ కెరీర్', 'CLAT, சட்டம் & கலைப் பிரிவு வழிகாட்டி', 'CLAT preparation after 10th and Humanities career options', 'Finology Legal / LegalEdge']
+      ]},
+      { re: /design|nata|nid|uceed|arch|ux|ui|art|sketch/i, items: [
+        ['Design & Architecture Careers (NID / UCEED / NATA / UI-UX)', 'डिज़ाइन और आर्किटेक्चर (NID / UCEED / NATA)', 'డిజైన్ & ఆర్కిటెక్చర్ (NID / NATA)', 'வடிவமைப்பு & கட்டிடக்கலை (NID / NATA)', 'NID UCEED NATA preparation and UI UX design roadmap', 'Kaphal Studio / Design Pilot']
+      ]},
+      { re: /polytechnic|diploma|iti|naps|vocational|electrician|solar|mech|trade/i, rawRe: /पॉलिटेक्निक|आईटीआई/, items: [
+        [st.polyExam + ' & Polytechnic vs Class 11–12 Explained', 'पॉलिटेक्निक बनाम 11वीं-12वीं और ' + st.polyExam, 'పాలిటెక్నిక్ vs ఇంటర్ & ' + st.polyExam, 'பாலிடெக்னிக் vs 11-12 & ' + st.polyExam, 'Polytechnic vs 11th 12th lateral entry BTech explained', 'Raceva Academy / State DTE'],
+        ['Govt ITI Trades & NAPS Paid Apprenticeship Guide', 'सरकारी ITI ट्रेड और NAPS अप्रेंटिसशिप', 'ప్రభుత్వ ITI & NAPS అప్రెంటిస్‌షిప్', 'அரசு ITI & NAPS பயிற்சி வழிகாட்டி', 'ITI course and NAPS apprenticeship India guide', 'Bharat Skills / Skill India']
+      ]},
+      { re: /nda|defence|army|navy|air force/i, items: [
+        ['UPSC NDA After Class 10/12: Maths, GAT & SSB Guide', 'UPSC NDA तैयारी: गणित, GAT और SSB', 'UPSC NDA తయారీ మార్గదర్శి', 'UPSC NDA தேர்வு வழிகாட்டி', 'How to prepare for NDA from Class 11', 'Defence Wallah / Major Kalshi']
+      ]},
+      { re: /study|plan|week|focus|procrastinat|memor|time|exam|score|low marks/i, rawRe: /प्लान|सप्ताह|ప్రాక్టీస్|திட்டம்/, items: [
+        ['Active Recall & Spaced Repetition for Class 11–12', 'कक्षा 11-12 के लिए Active Recall पढ़ाई तकनीक', '11-12వ తరగతి చదువు టెక్నిక్స్', '11-12ஆம் வகுப்பு படிப்பு முறைகள்', 'How to study effectively active recall spaced repetition students', 'Ali Abdaal / Tharun Speaks']
+      ]},
+      { re: /parent|convince|family|scholarship|budget|cuet/i, items: [
+        ['CUET UG & National/State Scholarships After Class 10–12', 'CUET UG और सरकारी छात्रवृत्तियाँ कैसे पाएं', 'CUET UG & ప్రభుత్వ స్కాలర్‌షిప్‌లు', 'CUET UG & அரசு கல்வி உதவித்தொகைகள்', 'CUET UG explained and NSP post matric scholarship guide', 'CUET Adda247 / Official NSP']
+      ]},
+      { re: /hackathon|competition|inspire|manak|atl marathon|buildathon|olympiad/i, rawRe: /हैकाथॉन|హ్యాకథాన్|ஹேக்கத்தான்/, items: [
+        ['ATL Marathon & INSPIRE-MANAK Hackathons Guide (Classes 6–12)', 'ATL मैराथन व INSPIRE-MANAK हैकाथॉन गाइड', 'ATL మారథాన్ & INSPIRE-MANAK హ్యాకథాన్‌లు', 'ATL மாரத்தான் & INSPIRE-MANAK ஹேக்கத்தான் வழிகாட்டி', 'ATL Marathon and INSPIRE MANAK science coding hackathon India students', 'NITI Aayog AIM / Vigyan Setu']
+      ]},
+      { re: /intern|apprentice|shadow|summer camp|exposure|workshop/i, rawRe: /इंटर्नशिप|ఇంటర్న్‌షిప్|இன்டர்ன்ஷிப்/, items: [
+        ['High-School Internships, IIT Outreach & NAPS Apprenticeships', 'कक्षा 10-12 इंटर्नशिप, IIT कैंप और NAPS अप्रेंटिसशिप', 'హై-స్కూల్ ఇంటర్న్‌షిప్‌లు & NAPS అప్రెంటిస్‌షిప్', 'பள்ளி மாணவர் இன்டர்ன்ஷிப் & NAPS பயிற்சி', 'High school internships summer research programs India and NAPS apprenticeship', 'CareerOS Youth / Skill India']
+      ]}
+    ];
+
+    const rawQ = question || '';
+    YT_RULES.forEach(function (rule) {
+      if (rule.re.test(q) || (rule.rawRe && rule.rawRe.test(rawQ))) {
+        rule.items.forEach(function (args) { add(args[0], args[1], args[2], args[3], args[4], args[5]); });
+      }
+    });
 
     // Custom topic extraction fallback so ANY user question gets relevant YouTube videos
     if (vids.length === 0) {
@@ -176,26 +185,38 @@ export function buildGeminiContents(question, chatHistory) {
     return turns;
   }
 
+  const INTENT_RULES = [
+    ['isCodingTech', /python|coding|program|software|web|html|ai\b|machine learning|data science|cyber|app dev|computer/i],
+    ['isSubjectHelp', /physics|chemistry|trigonometry|algebra|calculus|mole|biology|study habit|focus|memor|procrastinat|weak in|low mark|failed|improve/i],
+    ['isNdaDesign', /\bnda\b|defence|army|navy|air force|design|\bnid\b|uceed|\bnata\b|architect|ux|ui/i],
+    ['isMpc', /mpc|pcm|engineering|jee|maths|science.*stream|everyone says/i, /पीसीएम|एमपीसी|इंजीनियरिंग|सब कहते/],
+    ['isMedical', /neet|bipc|pcb|doctor|mbbs|medical|bio|nursing|pharm/i, /नीट|डॉक्टर|मेडिकल|బయాలజీ|వైద్యం|மருத்துவம்/],
+    ['isParent', /parent|father|mother|mom|dad|family|convince|force|pressure|home/i, /माता|पिता|पापा|मम्मी|घर|तల్లిదండ్ర|పెట్టొద్ద|பெற்றோர்/],
+    ['isPlan', /week|plan|schedule|daily|timetable|what should i do|roadmap/i, /प्लान|सप्ताह|हफ्ते|टाइमटेबल|ప్రాక్టీస్|వారపు|திட்டம்/],
+    ['isPolyIti', /polytechnic|diploma|iti|vocational|skill|trade/i, /पॉलिटेक्निक|डिप्लोमा|आईटीआई|పాలిటెక్నిక్|பாலிடெக்னிக்/],
+    ['isCommerceArts', /commerce|ca\b|bba|arts|humanities|clat|law|upsc|psychology|journalism/i, /कॉमर्स|आर्ट्स|लॉ|डिज़ाइन|కామర్స్|ఆర్ట్స్|வணிகவியல்|கலை/],
+    ['isDeadlineBudget', /deadline|date|scholarship|fees|budget|money|hostel|away|cuet/i, /तारीख|स्कॉलरशिप|छात्रवृत्ति|फीस|बजट|తేదీ|స్కాలర్|தேதி|உதவித்தொகை/],
+    ['isOpportunity', /hackathon|intern|internship|apprentice|competition|olympiad|inspire|manak|atl\b|summer camp|project expo/i, /हैकाथॉन|इंटर्नशिप|హ్యాకథాన్|ఇంటర్న్‌షిప్|ஹேக்கத்தான்|இன்டர்ன்ஷிப்/]
+  ];
+
   function detectIntentFlags(text) {
-    const q = (text || '').trim().toLowerCase();
+    const raw = text || '';
+    const q = raw.trim().toLowerCase();
     const matchedStreamTokens = q.match(STREAM_KEYWORDS_RE);
     const distinctStreamCount = matchedStreamTokens
       ? new Set(matchedStreamTokens.map(function (tok) { return tok.toLowerCase(); })).size
       : 0;
-    return {
-      isCompare: /\bvs\.?\b|\bversus\b|\bcompare\b|\bdifference between\b|\bbetter than\b|\bor\b/i.test(q) && distinctStreamCount >= 2,
-      isCodingTech: /python|coding|program|software|web|html|ai\b|machine learning|data science|cyber|app dev|computer/i.test(q),
-      isSubjectHelp: /physics|chemistry|trigonometry|algebra|calculus|mole|biology|study habit|focus|memor|procrastinat|weak in|low mark|failed|improve/i.test(q),
-      isNdaDesign: /\bnda\b|defence|army|navy|air force|design|\bnid\b|uceed|\bnata\b|architect|ux|ui/i.test(q),
-      isMpc: /mpc|pcm|engineering|jee|maths|science.*stream|everyone says/i.test(q) || /पीसीएम|एमपीसी|इंजीनियरिंग|सब कहते/.test(text || ''),
-      isMedical: /neet|bipc|pcb|doctor|mbbs|medical|bio|nursing|pharm/i.test(q) || /नीट|डॉक्टर|मेडिकल|బయాలజీ|వైద్యం|மருத்துவம்/.test(text || ''),
-      isParent: /parent|father|mother|mom|dad|family|convince|force|pressure|home/i.test(q) || /माता|पिता|पापा|मम्मी|घर|तల్లిదండ్ర|పెట్టొద్ద|பெற்றோர்/.test(text || ''),
-      isPlan: /week|plan|schedule|daily|timetable|what should i do|roadmap/i.test(q) || /प्लान|सप्ताह|हफ्ते|टाइमटेबल|ప్రాక్టీస్|వారపు|திட்டம்/.test(text || ''),
-      isPolyIti: /polytechnic|diploma|iti|vocational|skill|trade/i.test(q) || /पॉलिटेक्निक|डिप्लोमा|आईटीआई|పాలిటెక్నిక్|பாலிடெக்னிக்/.test(text || ''),
-      isCommerceArts: /commerce|ca\b|bba|arts|humanities|clat|law|upsc|psychology|journalism/i.test(q) || /कॉमर्स|आर्ट्स|लॉ|डिज़ाइन|కామర్స్|ఆర్ట్స్|வணிகவியல்|கலை/.test(text || ''),
-      isDeadlineBudget: /deadline|date|scholarship|fees|budget|money|hostel|away|cuet/i.test(q) || /तारीख|स्कॉलरशिप|छात्रवृत्ति|फीस|बजट|తేదీ|స్కాలర్|தேதி|உதவித்தொகை/.test(text || ''),
-      isOpportunity: /hackathon|intern|internship|apprentice|competition|olympiad|inspire|manak|atl\b|summer camp|project expo/i.test(q) || /हैकाथॉन|इंटर्नशिप|హ్యాకథాన్|ఇంటర్న్‌షిప్|ஹேக்கத்தான்|இன்டர்ன்ஷிப்/.test(text || '')
+    /** @type {Record<string, boolean>} */
+    const flags = {
+      isCompare: /\bvs\.?\b|\bversus\b|\bcompare\b|\bdifference between\b|\bbetter than\b|\bor\b/i.test(q) && distinctStreamCount >= 2
     };
+    INTENT_RULES.forEach(function (rule) {
+      const key = /** @type {string} */ (rule[0]);
+      const qRe = /** @type {RegExp} */ (rule[1]);
+      const rawRe = /** @type {RegExp|undefined} */ (rule[2]);
+      flags[key] = qRe.test(q) || (rawRe ? rawRe.test(raw) : false);
+    });
+    return flags;
   }
 
   function findPriorMemoryContext(chatHistory, currentQuestion) {
@@ -656,60 +677,64 @@ export function buildGeminiSystemPrompt(profile, matchResult, roadmap, deadlines
    * @param {object=} options
    * @returns {Promise<string>}
    */
+async function tryAiStudioProviders(systemText, contents) {
+  const runtimeGlobal = /** @type {any} */ (globalThis);
+  try {
+    if (runtimeGlobal.aistudio && typeof runtimeGlobal.aistudio.generateContent === 'function') {
+      const res = await runtimeGlobal.aistudio.generateContent({ systemInstruction: systemText, contents: contents });
+      const out = typeof res === 'string'
+        ? res
+        : (res && (res.text || (res.response && typeof res.response.text === 'function' ? res.response.text() : '')));
+      if (out && String(out).trim()) return String(out).trim();
+    }
+    if (runtimeGlobal.gemini && typeof runtimeGlobal.gemini.generateContent === 'function') {
+      const res = await runtimeGlobal.gemini.generateContent({ systemInstruction: systemText, contents: contents });
+      const out = typeof res === 'string' ? res : (res && res.text);
+      if (out && String(out).trim()) return String(out).trim();
+    }
+  } catch (err) {
+    // Fall through to next provider
+  }
+  return '';
+}
+
+async function tryProxyChat(fetchImpl, studentContext, contents) {
+  const resp = await fetchImpl('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ studentContext: studentContext, contents: contents })
+  });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const data = await resp.json();
+  const candText = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+    data.candidates[0].content.parts && data.candidates[0].content.parts[0] &&
+    data.candidates[0].content.parts[0].text;
+  const text = (data && data.text) || candText;
+  if (text && String(text).trim()) return String(text).trim();
+  throw new Error('Empty live AI response');
+}
+
 export async function askGeminiDefault(question, profile, matchResult, roadmap, deadlines, lang, chatHistory, options) {
     const systemText = buildGeminiSystemPrompt(profile, matchResult, roadmap, deadlines, lang);
     const contents = buildGeminiContents(question, chatHistory);
     const hasCustomFetch = !!(options && typeof options.fetchFn === 'function');
     const fetchImpl = hasCustomFetch ? options.fetchFn : globalThis.fetch;
 
-    const runtimeGlobal = /** @type {any} */ (globalThis);
     if (!hasCustomFetch) {
-      // 1. AI Studio built-in client Gemini runtime adapter (when hosted inside AI Studio)
-      try {
-        if (runtimeGlobal.aistudio && typeof runtimeGlobal.aistudio.generateContent === 'function') {
-          const res = await runtimeGlobal.aistudio.generateContent({ systemInstruction: systemText, contents: contents });
-          const out = typeof res === 'string' ? res : (res && (res.text || (res.response && typeof res.response.text === 'function' ? res.response.text() : '')));
-          if (out && String(out).trim()) return String(out).trim();
-        }
-        if (runtimeGlobal.gemini && typeof runtimeGlobal.gemini.generateContent === 'function') {
-          const res = await runtimeGlobal.gemini.generateContent({ systemInstruction: systemText, contents: contents });
-          const out = typeof res === 'string' ? res : (res && res.text);
-          if (out && String(out).trim()) return String(out).trim();
-        }
-      } catch (err) {
-        // Fall through to next provider
-      }
+      const studioOut = await tryAiStudioProviders(systemText, contents);
+      if (studioOut) return studioOut;
     }
 
-    // 2. Built-in / AI Studio Server Gemini Proxy (/api/chat over HTTP(S) or custom mock fetch)
     const canTryHttp = hasCustomFetch || (globalThis.location && (globalThis.location.protocol === 'http:' || globalThis.location.protocol === 'https:'));
     let httpErr = null;
     if (canTryHttp && typeof fetchImpl === 'function') {
       try {
-        const resp = await fetchImpl('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            studentContext: buildStudentContext(profile, matchResult, roadmap, deadlines, lang),
-            contents: contents
-          })
-        });
-        if (!resp.ok) {
-          throw new Error('HTTP ' + resp.status);
-        }
-        const data = await resp.json();
-        const text = (data && data.text) ||
-          (data && data.candidates && data.candidates[0] && data.candidates[0].content &&
-            data.candidates[0].content.parts && data.candidates[0].content.parts[0] &&
-            data.candidates[0].content.parts[0].text);
-        if (text && String(text).trim()) return String(text).trim();
-        throw new Error('Empty live AI response');
+        return await tryProxyChat(fetchImpl, buildStudentContext(profile, matchResult, roadmap, deadlines, lang), contents);
       } catch (err) {
         httpErr = err;
       }
     }
 
-    // 3. Chrome Built-in On-Device Gemini Nano (only when not overriding fetchFn)
     if (!hasCustomFetch && (await detectChromeNanoAvailable())) {
       try {
         return await askChromeNano(question, profile, matchResult, roadmap, deadlines, lang, chatHistory);
@@ -824,6 +849,22 @@ export async function detectChromeNanoAvailable() {
    * @param {Array<object>=} chatHistory Recent chat turns.
    * @returns {Promise<string>} Generated reply.
    */
+async function createNanoSession(runtimeGlobal, systemText) {
+  if (runtimeGlobal.LanguageModel && typeof runtimeGlobal.LanguageModel.create === 'function') {
+    return withTimeout(
+      runtimeGlobal.LanguageModel.create({
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+        initialPrompts: [{ role: 'system', content: systemText }]
+      }),
+      3000
+    );
+  }
+  if (runtimeGlobal.ai && runtimeGlobal.ai.languageModel && typeof runtimeGlobal.ai.languageModel.create === 'function') {
+    return withTimeout(runtimeGlobal.ai.languageModel.create({ systemPrompt: systemText }), 3000);
+  }
+  return null;
+}
+
 export async function askChromeNano(question, profile, matchResult, roadmap, deadlines, lang, chatHistory) {
     const systemText = buildGeminiSystemPrompt(profile, matchResult, roadmap, deadlines, lang);
     const contents = buildGeminiContents(question, chatHistory);
@@ -835,17 +876,7 @@ export async function askChromeNano(question, profile, matchResult, roadmap, dea
     const runtimeGlobal = /** @type {any} */ (globalThis);
     let session = null;
     try {
-      if (runtimeGlobal.LanguageModel && typeof runtimeGlobal.LanguageModel.create === 'function') {
-        session = await withTimeout(
-          runtimeGlobal.LanguageModel.create({
-            expectedOutputs: [{ type: 'text', languages: ['en'] }],
-            initialPrompts: [{ role: 'system', content: systemText }]
-          }),
-          3000
-        );
-      } else if (runtimeGlobal.ai && runtimeGlobal.ai.languageModel && typeof runtimeGlobal.ai.languageModel.create === 'function') {
-        session = await withTimeout(runtimeGlobal.ai.languageModel.create({ systemPrompt: systemText }), 3000);
-      }
+      session = await createNanoSession(runtimeGlobal, systemText);
       if (!session) throw new Error('On-device model unavailable');
       const reply = await withTimeout(session.prompt(promptWithMemory), 4000);
       if (!reply || !String(reply).trim()) throw new Error('Empty on-device response');

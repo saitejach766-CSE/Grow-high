@@ -24,10 +24,88 @@ export const MAX_NAME_CHARS = 60;
 
 const LANGUAGES_BY_CODE = new Set(LANGUAGES.map(function (l) { return l.code; }));
 
+function sanitizeMarks(rawMarks, targetMarks) {
+  if (!rawMarks || typeof rawMarks !== 'object' || Array.isArray(rawMarks)) return;
+  Object.keys(targetMarks).forEach(function (k) {
+    const val = rawMarks[k];
+    if (val === '' || val === null || val === undefined || typeof val === 'boolean') {
+      targetMarks[k] = '';
+    } else {
+      const n = Number(val);
+      targetMarks[k] = Number.isNaN(n) ? '' : Math.max(0, Math.min(100, Math.round(n)));
+    }
+  });
+}
+
+function sanitizeQuizAnswers(rawAnswers) {
+  const out = {};
+  if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) return out;
+  Object.keys(rawAnswers).forEach(function (qId) {
+    if (!KNOWN_QUESTION_IDS.has(qId)) return;
+    const optId = rawAnswers[qId];
+    const optMap = QUIZ_OPTION_LOOKUP.get(qId);
+    if (typeof optId === 'string' && optMap && optMap.has(optId)) {
+      out[qId] = optId;
+    }
+  });
+  return out;
+}
+
+function sanitizeDoneMap(rawMap, validKeys) {
+  const out = {};
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return out;
+  Object.keys(rawMap).forEach(function (key) {
+    if (validKeys.has(key) && rawMap[key] === true) {
+      out[key] = true;
+    }
+  });
+  return out;
+}
+
+function sanitizeWeeklyPlan(raw, base) {
+  if (!Array.isArray(raw.weeklyPlanItems) || raw.weeklyPlanItems.length !== 5) return;
+  const items = raw.weeklyPlanItems.map(function (item) {
+    return typeof item === 'string' ? item.slice(0, 300) : '';
+  });
+  if (items.some(function (s) { return !s; })) return;
+  base.weeklyPlanItems = items;
+  base.weeklyPlanSource = raw.weeklyPlanSource === 'live' ? 'live' : 'offline';
+}
+
+function sanitizeChatMessage(m) {
+  if (!m || (m.role !== 'user' && m.role !== 'ai') || typeof m.text !== 'string') return null;
+  /** @type {{ role: string, text: string, videos?: Array<{ title: string, url: string }> }} */
+  const cleanMsg = { role: m.role, text: m.text.slice(0, MAX_CHAT_CHARS) };
+  if (Array.isArray(m.videos)) {
+    cleanMsg.videos = m.videos
+      .filter(function (v) {
+        return (
+          v &&
+          typeof v.title === 'string' &&
+          typeof v.url === 'string' &&
+          v.url.indexOf('https://www.youtube.com/') === 0
+        );
+      })
+      .slice(0, 3);
+  }
+  return cleanMsg;
+}
+
+function sanitizeChatHistory(rawHistory) {
+  if (!Array.isArray(rawHistory)) return [];
+  const validMsgs = [];
+  const startIdx = Math.max(0, rawHistory.length - MAX_CHAT_MESSAGES);
+  for (let i = startIdx; i < rawHistory.length; i++) {
+    const clean = sanitizeChatMessage(rawHistory[i]);
+    if (clean) validMsgs.push(clean);
+  }
+  return validMsgs;
+}
+
 /**
  * Sanitizes a persisted or imported student profile against known schemas, IDs, and caps.
- * @param {object} raw Unvalidated profile payload.
- * @returns {object} Sanitized profile object safe for rendering and scoring.
+ * @param {any} raw Unvalidated profile payload.
+ * @returns {any} Sanitized profile object safe for rendering and scoring.
  */
 export function sanitizeProfile(raw) {
   const lang = raw && LANGUAGES_BY_CODE.has(raw.language) ? raw.language : 'en';
@@ -36,84 +114,19 @@ export function sanitizeProfile(raw) {
 
   base.isExample = Boolean(raw.isExample);
   base.name = typeof raw.name === 'string' ? raw.name.slice(0, MAX_NAME_CHARS) : '';
-  base.state = (typeof raw.state === 'string' && STATES_BY_ID.has(raw.state)) ? raw.state : 'MH';
+  base.state = typeof raw.state === 'string' && STATES_BY_ID.has(raw.state) ? raw.state : 'MH';
   base.board = ALLOWED_BOARDS.has(raw.board) ? raw.board : 'CBSE';
   base.budget = ALLOWED_BUDGETS.has(raw.budget) ? raw.budget : 'medium';
   base.awayFromHome = ALLOWED_AWAY.has(raw.awayFromHome) ? raw.awayFromHome : 'nearby';
-  base.chosenStream = (typeof raw.chosenStream === 'string' && STREAMS_BY_ID.has(raw.chosenStream))
-    ? raw.chosenStream
-    : null;
+  base.chosenStream =
+    typeof raw.chosenStream === 'string' && STREAMS_BY_ID.has(raw.chosenStream) ? raw.chosenStream : null;
 
-  if (raw.marks && typeof raw.marks === 'object' && !Array.isArray(raw.marks)) {
-    Object.keys(base.marks).forEach(function (k) {
-      const val = raw.marks[k];
-      if (val === '' || val === null || val === undefined || typeof val === 'boolean') {
-        base.marks[k] = '';
-      } else {
-        const n = Number(val);
-        base.marks[k] = Number.isNaN(n) ? '' : Math.max(0, Math.min(100, Math.round(n)));
-      }
-    });
-  }
-
-  if (raw.quizAnswers && typeof raw.quizAnswers === 'object' && !Array.isArray(raw.quizAnswers)) {
-    Object.keys(raw.quizAnswers).forEach(function (qId) {
-      if (!KNOWN_QUESTION_IDS.has(qId)) return;
-      const optId = raw.quizAnswers[qId];
-      const optMap = QUIZ_OPTION_LOOKUP.get(qId);
-      if (typeof optId === 'string' && optMap && optMap.has(optId)) {
-        base.quizAnswers[qId] = optId;
-      }
-    });
-  }
-
-  if (raw.roadmapDone && typeof raw.roadmapDone === 'object' && !Array.isArray(raw.roadmapDone)) {
-    Object.keys(raw.roadmapDone).forEach(function (stepKey) {
-      if (VALID_ROADMAP_KEYS.has(stepKey) && raw.roadmapDone[stepKey] === true) {
-        base.roadmapDone[stepKey] = true;
-      }
-    });
-  }
-
-  if (raw.weeklyPlanDone && typeof raw.weeklyPlanDone === 'object' && !Array.isArray(raw.weeklyPlanDone)) {
-    Object.keys(raw.weeklyPlanDone).forEach(function (wKey) {
-      if (VALID_WEEKLY_KEYS.has(wKey) && raw.weeklyPlanDone[wKey] === true) {
-        base.weeklyPlanDone[wKey] = true;
-      }
-    });
-  }
-
-  if (Array.isArray(raw.weeklyPlanItems) && raw.weeklyPlanItems.length === 5) {
-    base.weeklyPlanItems = raw.weeklyPlanItems.map(function (item) {
-      return typeof item === 'string' ? item.slice(0, 300) : '';
-    });
-    if (base.weeklyPlanItems.some(function (s) { return !s; })) {
-      base.weeklyPlanItems = null;
-    } else {
-      base.weeklyPlanSource = raw.weeklyPlanSource === 'live' ? 'live' : 'offline';
-    }
-  }
-
-  if (Array.isArray(raw.chatHistory)) {
-    const validMsgs = [];
-    const startIdx = Math.max(0, raw.chatHistory.length - MAX_CHAT_MESSAGES);
-    for (let i = startIdx; i < raw.chatHistory.length; i++) {
-      const m = raw.chatHistory[i];
-      if (!m || (m.role !== 'user' && m.role !== 'ai') || typeof m.text !== 'string') continue;
-      const cleanMsg = {
-        role: m.role,
-        text: m.text.slice(0, MAX_CHAT_CHARS)
-      };
-      if (Array.isArray(m.videos)) {
-        cleanMsg.videos = m.videos.filter(function (v) {
-          return v && typeof v.title === 'string' && typeof v.url === 'string' &&
-            v.url.indexOf('https://www.youtube.com/') === 0;
-        }).slice(0, 3);
-      }
-      validMsgs.push(cleanMsg);
-    }
-    base.chatHistory = validMsgs;
-  }
+  sanitizeMarks(raw.marks, base.marks);
+  base.quizAnswers = sanitizeQuizAnswers(raw.quizAnswers);
+  base.roadmapDone = sanitizeDoneMap(raw.roadmapDone, VALID_ROADMAP_KEYS);
+  base.weeklyPlanDone = sanitizeDoneMap(raw.weeklyPlanDone, VALID_WEEKLY_KEYS);
+  sanitizeWeeklyPlan(raw, base);
+  base.chatHistory = sanitizeChatHistory(raw.chatHistory);
 
   return base;
 }

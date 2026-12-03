@@ -391,32 +391,36 @@ export function getStreamObj(streamId) {
     return checker(m, quiz.pct, profile, msg);
   }
 
+  const STREAM_MARK_KEYS = {
+    pcm: ['maths', 'science', 'computer'],
+    pcb: ['science', 'english'],
+    commerce: ['maths', 'social', 'english'],
+    humanities: ['english', 'social', 'lang2']
+  };
+
+  const MARK_LABELS = {
+    maths: { en: 'Maths ', hi: 'गणित ', te: 'గణితం ', ta: 'கணிதம் ' },
+    science: { en: 'Science ', hi: 'विज्ञान ', te: 'సైన్స్ ', ta: 'அறிவியல் ' },
+    computer: { en: 'Computer ', hi: 'कंप्यूटर ', te: 'కంప్యూటర్ ', ta: 'கணினி ' },
+    english: { en: 'English ', hi: 'अंग्रेज़ी ', te: 'ఇంగ్లీష్ ', ta: 'ஆங்கிலம் ' },
+    social: { en: 'Social ', hi: 'सामाजिक ', te: 'సోషల్ ', ta: 'சமூக அறிவியல் ' },
+    lang2: { en: '2nd Lang ', hi: 'द्वितीय भाषा ', te: 'రెండవ భాష ', ta: 'இரண்டாம் மொழி ' }
+  };
+
+  function collectMarksBits(streamId, m, lang) {
+    const keys = STREAM_MARK_KEYS[streamId] || ['maths', 'computer', 'science'];
+    const bits = [];
+    keys.forEach(function (k) {
+      if (m[k] !== null) bits.push(loc(MARK_LABELS[k], lang) + m[k]);
+    });
+    return bits;
+  }
+
   function buildWhyThisLine(streamId, m, quiz, profile, lang) {
     const tPct = quiz.pct;
     const top1 = traitLabel(quiz.sortedTraits[0], lang) + ' ' + tPct[quiz.sortedTraits[0]] + '%';
     const top2 = traitLabel(quiz.sortedTraits[1], lang) + ' ' + tPct[quiz.sortedTraits[1]] + '%';
-
-    const marksBits = [];
-    if (streamId === 'pcm') {
-      if (m.maths !== null) marksBits.push((lang === 'hi' ? 'गणित ' : lang === 'te' ? 'గణితం ' : lang === 'ta' ? 'கணிதம் ' : 'Maths ') + m.maths);
-      if (m.science !== null) marksBits.push((lang === 'hi' ? 'विज्ञान ' : lang === 'te' ? 'సైన్స్ ' : lang === 'ta' ? 'அறிவியல் ' : 'Science ') + m.science);
-      if (m.computer !== null) marksBits.push((lang === 'hi' ? 'कंप्यूटर ' : lang === 'te' ? 'కంప్యూటర్ ' : lang === 'ta' ? 'கணினி ' : 'Computer ') + m.computer);
-    } else if (streamId === 'pcb') {
-      if (m.science !== null) marksBits.push((lang === 'hi' ? 'विज्ञान ' : lang === 'te' ? 'సైన్స్ ' : lang === 'ta' ? 'அறிவியல் ' : 'Science ') + m.science);
-      if (m.english !== null) marksBits.push((lang === 'hi' ? 'अंग्रेज़ी ' : lang === 'te' ? 'ఇంగ్లీష్ ' : lang === 'ta' ? 'ஆங்கிலம் ' : 'English ') + m.english);
-    } else if (streamId === 'commerce') {
-      if (m.maths !== null) marksBits.push((lang === 'hi' ? 'गणित ' : lang === 'te' ? 'గణితం ' : lang === 'ta' ? 'கணிதம் ' : 'Maths ') + m.maths);
-      if (m.social !== null) marksBits.push((lang === 'hi' ? 'सामाजिक ' : lang === 'te' ? 'సోషల్ ' : lang === 'ta' ? 'சமூக அறிவியல் ' : 'Social ') + m.social);
-      if (m.english !== null) marksBits.push((lang === 'hi' ? 'अंग्रेज़ी ' : lang === 'te' ? 'ఇంగ్లీష్ ' : lang === 'ta' ? 'ஆங்கிலம் ' : 'English ') + m.english);
-    } else if (streamId === 'humanities') {
-      if (m.english !== null) marksBits.push((lang === 'hi' ? 'अंग्रेज़ी ' : lang === 'te' ? 'ఇంగ్లీష్ ' : lang === 'ta' ? 'ஆங்கிலம் ' : 'English ') + m.english);
-      if (m.social !== null) marksBits.push((lang === 'hi' ? 'सामाजिक ' : lang === 'te' ? 'సోషల్ ' : lang === 'ta' ? 'சமூக அறிவியல் ' : 'Social ') + m.social);
-      if (m.lang2 !== null) marksBits.push((lang === 'hi' ? 'द्वितीय भाषा ' : lang === 'te' ? 'రెండవ భాష ' : lang === 'ta' ? 'இரண்டாம் மொழி ' : '2nd Lang ') + m.lang2);
-    } else {
-      if (m.maths !== null) marksBits.push((lang === 'hi' ? 'गणित ' : lang === 'te' ? 'గణితం ' : lang === 'ta' ? 'கணிதம் ' : 'Maths ') + m.maths);
-      if (m.computer !== null) marksBits.push((lang === 'hi' ? 'कंप्यूटर ' : lang === 'te' ? 'కంప్యూటర్ ' : lang === 'ta' ? 'கணினி ' : 'Computer ') + m.computer);
-      if (m.science !== null) marksBits.push((lang === 'hi' ? 'विज्ञान ' : lang === 'te' ? 'సైన్స్ ' : lang === 'ta' ? 'அறிவியல் ' : 'Science ') + m.science);
-    }
+    const marksBits = collectMarksBits(streamId, m, lang);
 
     const budgetText = {
       low: { en: 'low-cost govt/scholarship priority', hi: 'कम बजट व सरकारी विकल्प प्राथमिकता', te: 'తక్కువ బడ్జెట్ & ప్రభుత్వ కాలేజీ ప్రాధాన్యత', ta: 'குறைந்த பட்ஜெட் & அரசுக் கல்லூரி முன்னுரிமை' },
@@ -432,16 +436,12 @@ export function getStreamObj(streamId) {
 
     const mStr = marksBits.length ? marksBits.join(', ') : (lang === 'en' ? 'your entered marks' : 'आपके अंक');
 
-    if (lang === 'hi') {
-      return 'आपके अंक (' + mStr + ') + क्विज़ संकेत (' + top1 + ', ' + top2 + ') और ' + budgetText.hi + ' (' + awayText.hi + ') के आधार पर।';
-    }
-    if (lang === 'te') {
-      return 'మీ మార్కులు (' + mStr + ') + క్విజ్ ఫలితాలు (' + top1 + ', ' + top2 + ') మరియు ' + budgetText.te + ' (' + awayText.te + ') ఆధారంగా.';
-    }
-    if (lang === 'ta') {
-      return 'உங்கள் மதிப்பெண்கள் (' + mStr + ') + வினாடி வினா (' + top1 + ', ' + top2 + ') மற்றும் ' + budgetText.ta + ' (' + awayText.ta + ') அடிப்படையில்.';
-    }
-    return 'Based on your marks (' + mStr + '), quiz signals (' + top1 + ', ' + top2 + '), ' + budgetText.en + ', and ' + awayText.en + '.';
+    const byLang = {
+      hi: 'आपके अंक (' + mStr + ') + क्विज़ संकेत (' + top1 + ', ' + top2 + ') और ' + budgetText.hi + ' (' + awayText.hi + ') के आधार पर।',
+      te: 'మీ మార్కులు (' + mStr + ') + క్విజ్ ఫలితాలు (' + top1 + ', ' + top2 + ') మరియు ' + budgetText.te + ' (' + awayText.te + ') ఆధారంగా.',
+      ta: 'உங்கள் மதிப்பெண்கள் (' + mStr + ') + வினாடி வினா (' + top1 + ', ' + top2 + ') மற்றும் ' + budgetText.ta + ' (' + awayText.ta + ') அடிப்படையில்.'
+    };
+    return byLang[lang] || ('Based on your marks (' + mStr + '), quiz signals (' + top1 + ', ' + top2 + '), ' + budgetText.en + ', and ' + awayText.en + '.');
   }
 
   function buildWhyFits(streamId, m, quiz, profile, lang) {
@@ -452,52 +452,89 @@ export function getStreamObj(streamId) {
       return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
     };
 
-    if (streamId === 'pcm') {
-      return msg(
-        'Your quantitative/tech pull (' + tPct.technology + '% Technology, ' + tPct.science + '% Science) aligns with Engineering, CS, or Architecture paths via JEE / ' + st.engExam + '.',
-        'तकनीक (' + tPct.technology + '%) और विज्ञान (' + tPct.science + '%) में आपकी रुचि JEE / ' + st.engExam + ' जैसे इंजीनियरिंग व कंप्यूटर रास्तों से जुड़ती है।',
-        'మీ టెక్నాలజీ (' + tPct.technology + '%) మరియు సైన్స్ (' + tPct.science + '%) ఆసక్తి JEE / ' + st.engExam + ' ఇంజనీరింగ్, CS దారులకు సరిపోతుంది.',
-        'உங்கள் தொழில்நுட்ப (' + tPct.technology + '%) மற்றும் அறிவியல் (' + tPct.science + '%) ஆர்வம் JEE / ' + st.engExam + ' வழிகளுக்குப் பொருந்துகிறது.'
-      );
-    }
-    if (streamId === 'pcb') {
-      return msg(
-        'Strong Science interest (' + tPct.science + '%) fits Biology, Healthcare, Pharmacy, or Agriculture pathways alongside Class 10 Science (' + (m.science ?? '-') + ').',
-        'विज्ञान में गहरी रुचि (' + tPct.science + '%) और कक्षा 10 विज्ञान (' + (m.science ?? '-') + ') के साथ मेडिकल, फार्मेसी और कृषि विज्ञान रास्ते खुलते हैं।',
-        'సైన్స్ ఆసక్తి (' + tPct.science + '%) మరియు 10వ తరగతి సైన్స్ (' + (m.science ?? '-') + ') వల్ల మెడికల్, ఫార్మసీ, అగ్రికల్చర్ దారులు సరిపోతాయి.',
-        'அறிவியல் ஆர்வம் (' + tPct.science + '%) மற்றும் 10-ஆம் வகுப்பு அறிவியல் (' + (m.science ?? '-') + ') மருத்துவம், மருந்தியல், வேளாண்மைக்கு உதவும்.'
-      );
-    }
-    if (streamId === 'commerce') {
-      return msg(
-        'Your Business (' + tPct.business + '%) and practical problem-solving profile pairs naturally with Accounting, Finance, Management, or Business + Tech.',
-        'व्यापार (' + tPct.business + '%) में आपकी रुचि और संतुलित अंक (गणित ' + (m.maths ?? '-') + ', सामाजिक ' + (m.social ?? '-') + ') फाइनेंस, CA और बिज़नेस एनालिटिक्स के लिए सही हैं।',
-        'బిజినెస్ (' + tPct.business + '%) ఆసక్తి మరియు మీ మార్కులు (గణితం ' + (m.maths ?? '-') + ', సోషల్ ' + (m.social ?? '-') + ') ఫైనాన్స్, CA, మేనేజ్‌మెంట్‌కు బాగుంటాయి.',
-        'வணிக ஆர்வம் (' + tPct.business + '%) மற்றும் உங்கள் மதிப்பெண்கள் (கணிதம் ' + (m.maths ?? '-') + ') நிதி, CA, மேலாண்மைக்குப் பொருந்தும்.'
-      );
-    }
-    if (streamId === 'humanities') {
-      return msg(
-        'Creative (' + tPct.creative + '%) and Business/Social (' + tPct.business + '%) signals combined with English (' + (m.english ?? '-') + ') & Social (' + (m.social ?? '-') + ') suit Law (CLAT), Design, Psychology, or Economics.',
-        'रचनात्मकता (' + tPct.creative + '%) और अंग्रेज़ी (' + (m.english ?? '-') + ') / सामाजिक विज्ञान (' + (m.social ?? '-') + ') के साथ लॉ (CLAT), डिज़ाइन, मनोविज्ञान और अर्थशास्त्र बेहतरीन विकल्प हैं।',
-        'సృజనాత్మకత (' + tPct.creative + '%) మరియు ఇంగ్లీష్ (' + (m.english ?? '-') + '), సోషల్ (' + (m.social ?? '-') + ') మార్కులతో లా (CLAT), డిజైన్, సైకాలజీ బాగుంటాయి.',
-        'படைப்பாற்றல் (' + tPct.creative + '%) மற்றும் ஆங்கிலம் (' + (m.english ?? '-') + '), சமூக அறிவியல் (' + (m.social ?? '-') + ') மதிப்பெண்களுக்கு சட்டம் (CLAT), வடிவமைப்பு, உளவியல் சிறந்தது.'
-      );
-    }
-    if (streamId === 'polytechnic') {
-      return msg(
-        'High Hands-on (' + tPct.handsOn + '%) + Technology (' + tPct.technology + '%) interest makes a 3-year Diploma (' + polyName + ') a smart, affordable route into real engineering labs right after Class 10.',
-        'प्रैक्टिकल (' + tPct.handsOn + '%) और तकनीक (' + tPct.technology + '%) में मजबूत रुचि के कारण ' + polyName + ' कम खर्च में 10वीं के तुरंत बाद असली इंजीनियरिंग सिखाता है।',
-        'ప్రాక్టికల్ (' + tPct.handsOn + '%) + టెక్నాలజీ (' + tPct.technology + '%) ఆసక్తి ఎక్కువగా ఉండటంతో ' + polyName + ' తక్కువ ఖర్చుతో 10వ తరగతి తర్వాతే ఇంజనీరింగ్ నైపుణ్యాలు ఇస్తుంది.',
-        'செய்முறை (' + tPct.handsOn + '%) + தொழில்நுட்ப (' + tPct.technology + '%) ஆர்வத்தால் ' + polyName + ' குறைந்த செலவில் நேரடி பொறியியல் திறன் தருகிறது.'
-      );
-    }
+    const builders = {
+      pcm: function () {
+        return msg(
+          'Your quantitative/tech pull (' + tPct.technology + '% Technology, ' + tPct.science + '% Science) aligns with Engineering, CS, or Architecture paths via JEE / ' + st.engExam + '.',
+          'तकनीक (' + tPct.technology + '%) और विज्ञान (' + tPct.science + '%) में आपकी रुचि JEE / ' + st.engExam + ' जैसे इंजीनियरिंग व कंप्यूटर रास्तों से जुड़ती है।',
+          'మీ టెక్నాలజీ (' + tPct.technology + '%) మరియు సైన్స్ (' + tPct.science + '%) ఆసక్తి JEE / ' + st.engExam + ' ఇంజనీరింగ్, CS దారులకు సరిపోతుంది.',
+          'உங்கள் தொழில்நுட்ப (' + tPct.technology + '%) மற்றும் அறிவியல் (' + tPct.science + '%) ஆர்வம் JEE / ' + st.engExam + ' வழிகளுக்குப் பொருந்துகிறது.'
+        );
+      },
+      pcb: function () {
+        return msg(
+          'Strong Science interest (' + tPct.science + '%) fits Biology, Healthcare, Pharmacy, or Agriculture pathways alongside Class 10 Science (' + (m.science ?? '-') + ').',
+          'विज्ञान में गहरी रुचि (' + tPct.science + '%) और कक्षा 10 विज्ञान (' + (m.science ?? '-') + ') के साथ मेडिकल, फार्मेसी और कृषि विज्ञान रास्ते खुलते हैं।',
+          'సైన్స్ ఆసక్తి (' + tPct.science + '%) మరియు 10వ తరగతి సైన్స్ (' + (m.science ?? '-') + ') వల్ల మెడికల్, ఫార్మసీ, అగ్రికల్చర్ దారులు సరిపోతాయి.',
+          'அறிவியல் ஆர்வம் (' + tPct.science + '%) மற்றும் 10-ஆம் வகுப்பு அறிவியல் (' + (m.science ?? '-') + ') மருத்துவம், மருந்தியல், வேளாண்மைக்கு உதவும்.'
+        );
+      },
+      commerce: function () {
+        return msg(
+          'Your Business (' + tPct.business + '%) and practical problem-solving profile pairs naturally with Accounting, Finance, Management, or Business + Tech.',
+          'व्यापार (' + tPct.business + '%) में आपकी रुचि और संतुलित अंक (गणित ' + (m.maths ?? '-') + ', सामाजिक ' + (m.social ?? '-') + ') फाइनेंस, CA और बिज़नेस एनालिटिक्स के लिए सही हैं।',
+          'బిజినెస్ (' + tPct.business + '%) ఆసక్తి మరియు మీ మార్కులు (గణితం ' + (m.maths ?? '-') + ', సోషల్ ' + (m.social ?? '-') + ') ఫైనాన్స్, CA, మేనేజ్‌మెంట్‌కు బాగుంటాయి.',
+          'வணிக ஆர்வம் (' + tPct.business + '%) மற்றும் உங்கள் மதிப்பெண்கள் (கணிதம் ' + (m.maths ?? '-') + ') நிதி, CA, மேலாண்மைக்குப் பொருந்தும்.'
+        );
+      },
+      humanities: function () {
+        return msg(
+          'Creative (' + tPct.creative + '%) and Business/Social (' + tPct.business + '%) signals combined with English (' + (m.english ?? '-') + ') & Social (' + (m.social ?? '-') + ') suit Law (CLAT), Design, Psychology, or Economics.',
+          'रचनात्मकता (' + tPct.creative + '%) और अंग्रेज़ी (' + (m.english ?? '-') + ') / सामाजिक विज्ञान (' + (m.social ?? '-') + ') के साथ लॉ (CLAT), डिज़ाइन, मनोविज्ञान और अर्थशास्त्र बेहतरीन विकल्प हैं।',
+          'సృజనాత్మకత (' + tPct.creative + '%) మరియు ఇంగ్లీష్ (' + (m.english ?? '-') + '), సోషల్ (' + (m.social ?? '-') + ') మార్కులతో లా (CLAT), డిజైన్, సైకాలజీ బాగుంటాయి.',
+          'படைப்பாற்றல் (' + tPct.creative + '%) மற்றும் ஆங்கிலம் (' + (m.english ?? '-') + '), சமூக அறிவியல் (' + (m.social ?? '-') + ') மதிப்பெண்களுக்கு சட்டம் (CLAT), வடிவமைப்பு, உளவியல் சிறந்தது.'
+        );
+      },
+      polytechnic: function () {
+        return msg(
+          'High Hands-on (' + tPct.handsOn + '%) + Technology (' + tPct.technology + '%) interest makes a 3-year Diploma (' + polyName + ') a smart, affordable route into real engineering labs right after Class 10.',
+          'प्रैक्टिकल (' + tPct.handsOn + '%) और तकनीक (' + tPct.technology + '%) में मजबूत रुचि के कारण ' + polyName + ' कम खर्च में 10वीं के तुरंत बाद असली इंजीनियरिंग सिखाता है।',
+          'ప్రాక్టికల్ (' + tPct.handsOn + '%) + టెక్నాలజీ (' + tPct.technology + '%) ఆసక్తి ఎక్కువగా ఉండటంతో ' + polyName + ' తక్కువ ఖర్చుతో 10వ తరగతి తర్వాతే ఇంజనీరింగ్ నైపుణ్యాలు ఇస్తుంది.',
+          'செய்முறை (' + tPct.handsOn + '%) + தொழில்நுட்ப (' + tPct.technology + '%) ஆர்வத்தால் ' + polyName + ' குறைந்த செலவில் நேரடி பொறியியல் திறன் தருகிறது.'
+        );
+      }
+    };
+
+    if (builders[streamId]) return builders[streamId]();
     return msg(
       'Strong Hands-on (' + tPct.handsOn + '%) preference and practical focus suit a 1–2 year ITI trade + NAPS paid apprenticeship near home.',
       'हाथ के काम (' + tPct.handsOn + '%) में रुचि के कारण घर के पास 1-2 साल का ITI कोर्स और NAPS अप्रेंटिसशिप जल्दी आत्मनिर्भर बनने का रास्ता है।',
       'చేతి పని/ప్రాక్టికల్ (' + tPct.handsOn + '%) ఆసక్తి వల్ల ఇంటి దగ్గరే 1-2 ఏళ్ల ITI + NAPS అప్రెంటిస్‌షిప్ త్వరగా ఉపాధి ఇస్తుంది.',
       'கைத்திறன் (' + tPct.handsOn + '%) ஆர்வத்திற்கு அருகிலேயே 1-2 ஆண்டு ITI மற்றும் NAPS பயிற்சி விரைவான வேலைவாய்ப்பு தரும்.'
     );
+  }
+
+  function budgetAdj(budget, low, med, high) {
+    if (budget === 'low') return low;
+    return budget === 'high' ? high : med;
+  }
+
+  function computeStreamScores(m, tPct, profile) {
+    const maths = m.maths !== null ? m.maths : avgPair(m.science, m.computer);
+    const science = m.science !== null ? m.science : avgPair(m.maths, m.english);
+    const english = m.english !== null ? m.english : avgPair(m.social, m.lang2);
+    const social = m.social !== null ? m.social : avgPair(m.english, m.lang2);
+    const comp = m.computer !== null ? m.computer : avgPair(m.maths, m.science);
+    const lang2Val = m.lang2 !== null ? m.lang2 : english;
+    const homeBonus = profile.awayFromHome === 'no' ? 1 : 0;
+
+    return {
+      pcm: 0.38 * maths + 0.26 * science + 0.10 * comp + 0.16 * tPct.technology + 0.12 * tPct.science +
+        (maths >= 80 && science >= 80 ? 5 : 0) + budgetAdj(profile.budget, -4, 0, 3),
+      pcb: 0.38 * science + 0.14 * english + 0.08 * maths + 0.28 * tPct.science + 0.08 * tPct.handsOn +
+        (science >= 80 ? 4 : 0) + budgetAdj(profile.budget, -5, 0, 3),
+      commerce: 0.24 * maths + 0.16 * social + 0.16 * english + 0.30 * tPct.business + 0.10 * tPct.technology +
+        homeBonus * 3 + (profile.budget === 'low' ? 3 : 2),
+      humanities: 0.26 * english + 0.26 * social + 0.06 * lang2Val + 0.28 * tPct.creative + 0.12 * tPct.business +
+        homeBonus * 2 + 2,
+      polytechnic: 0.20 * maths + 0.14 * science + 0.16 * comp + 0.28 * tPct.handsOn + 0.20 * tPct.technology +
+        budgetAdj(profile.budget, 8, 3, -4) + homeBonus * 3 +
+        (science < 65 && tPct.technology >= 55 ? 6 : 0) +
+        (maths >= 85 && science >= 85 && profile.budget !== 'low' ? -6 : 0),
+      iti_vocational: 0.14 * maths + 0.12 * science + 0.10 * comp + 0.36 * tPct.handsOn + 0.12 * tPct.technology +
+        budgetAdj(profile.budget, 11, 2, -10) + homeBonus * 6 +
+        ((maths < 55 || science < 55) && tPct.handsOn >= 45 ? 10 : -4)
+    };
   }
 
   /**
@@ -512,96 +549,20 @@ export function computeStreamMatches(profile, lang) {
     const quiz = scoreQuiz(profile.quizAnswers);
 
     if (valid.count < MIN_MARKS_FOR_MATCH && quiz.answeredCount < MIN_QUIZ_FOR_MATCH) {
-      return {
-        hasEnoughData: false,
-        quiz: quiz,
-        marks: m,
-        matches: []
-      };
+      return { hasEnoughData: false, quiz: quiz, marks: m, matches: [] };
     }
 
-    const tPct = quiz.pct;
-    const maths = m.maths !== null ? m.maths : avgPair(m.science, m.computer);
-    const science = m.science !== null ? m.science : avgPair(m.maths, m.english);
-    const english = m.english !== null ? m.english : avgPair(m.social, m.lang2);
-    const social = m.social !== null ? m.social : avgPair(m.english, m.lang2);
-    const comp = m.computer !== null ? m.computer : avgPair(m.maths, m.science);
-
-    const scores = {};
-
-    // 1. PCM
-    scores.pcm =
-      0.38 * maths +
-      0.26 * science +
-      0.10 * comp +
-      0.16 * tPct.technology +
-      0.12 * tPct.science +
-      (maths >= 80 && science >= 80 ? 5 : 0) +
-      (profile.budget === 'low' ? -4 : profile.budget === 'high' ? 3 : 0);
-
-    // 2. PCB
-    scores.pcb =
-      0.38 * science +
-      0.14 * english +
-      0.08 * maths +
-      0.28 * tPct.science +
-      0.08 * tPct.handsOn +
-      (science >= 80 ? 4 : 0) +
-      (profile.budget === 'low' ? -5 : profile.budget === 'high' ? 3 : 0);
-
-    // 3. Commerce
-    scores.commerce =
-      0.24 * maths +
-      0.16 * social +
-      0.16 * english +
-      0.30 * tPct.business +
-      0.10 * tPct.technology +
-      (profile.awayFromHome === 'no' ? 3 : 0) +
-      (profile.budget === 'low' ? 3 : 2);
-
-    // 4. Humanities / Arts
-    scores.humanities =
-      0.26 * english +
-      0.26 * social +
-      0.06 * (m.lang2 !== null ? m.lang2 : english) +
-      0.28 * tPct.creative +
-      0.12 * tPct.business +
-      (profile.awayFromHome === 'no' ? 2 : 0) +
-      2;
-
-    // 5. Polytechnic Diploma
-    scores.polytechnic =
-      0.20 * maths +
-      0.14 * science +
-      0.16 * comp +
-      0.28 * tPct.handsOn +
-      0.20 * tPct.technology +
-      (profile.budget === 'low' ? 8 : profile.budget === 'medium' ? 3 : -4) +
-      (profile.awayFromHome === 'no' ? 3 : 0) +
-      (science < 65 && tPct.technology >= 55 ? 6 : 0) +
-      (maths >= 85 && science >= 85 && profile.budget !== 'low' ? -6 : 0);
-
-    // 6. ITI / Vocational
-    scores.iti_vocational =
-      0.14 * maths +
-      0.12 * science +
-      0.10 * comp +
-      0.36 * tPct.handsOn +
-      0.12 * tPct.technology +
-      (profile.budget === 'low' ? 11 : profile.budget === 'medium' ? 2 : -10) +
-      (profile.awayFromHome === 'no' ? 6 : 0) +
-      ((maths < 55 || science < 55) && tPct.handsOn >= 45 ? 10 : -4);
-
+    const scores = computeStreamScores(m, quiz.pct, profile);
     const matchById = new Map();
     const ranked = STREAMS.map(function (stDef) {
-    const rawScore = Math.max(20, Math.min(98, Math.round(scores[stDef.id])));
-    const fitLabel = rawScore >= 72
+      const rawScore = Math.max(20, Math.min(98, Math.round(scores[stDef.id])));
+      const fitLabel = rawScore >= 72
         ? { en: 'Strong Fit', hi: 'मजबूत मिलान', te: 'బలమైన మ్యాచ్', ta: 'சிறந்த பொருத்தம்' }
         : rawScore >= 58
           ? { en: 'Good Fit', hi: 'अच्छा मिलान', te: 'మంచి మ్యాచ్', ta: 'நல்ல பொருத்தம்' }
           : { en: 'Worth Exploring', hi: 'विचार करने योग्य', te: 'పరిశీలించదగినది', ta: 'ஆராயக்கூடியது' };
 
-    const entry = {
+      const entry = {
         id: stDef.id,
         def: stDef,
         score: rawScore,
@@ -623,7 +584,6 @@ export function computeStreamMatches(profile, lang) {
       matches: ranked.slice(0, 3)
     };
   }
-
   /**
    * Builds the personalized 2-year Class 11-12 / Diploma / ITI roadmap for the active stream and state.
    * @param {object} profile
@@ -1058,6 +1018,34 @@ export function getNextSteps(profile, matchResult, lang) {
    * @param {number=} variantOffset
    * @returns {Array<object>}
    */
+function findNextRoadmapStep(roadmap, rmDone) {
+  if (!roadmap || !roadmap.terms) return '';
+  for (let ti = 0; ti < roadmap.terms.length; ti++) {
+    const term = roadmap.terms[ti];
+    for (let si = 0; si < term.steps.length; si++) {
+      if (!rmDone[term.id + '_' + si]) return term.steps[si];
+    }
+  }
+  return roadmap.terms[0] && roadmap.terms[0].steps[0] ? roadmap.terms[0].steps[0] : '';
+}
+
+function buildWeeklyBridgeAction(weakest, topMatchName, L) {
+  if (weakest && weakest.val < 70) {
+    return L(
+      'Concept bridge: Raise ' + weakest.name + ' (' + weakest.val + '/100) with 25 mins/day of NCERT Class 10 solved examples.',
+      'नींव सुधार: ' + weakest.name + ' (' + weakest.val + '/100) को रोज़ 25 मिनट NCERT उदाहरणों से मजबूत करें।',
+      'పునాది బలం: ' + weakest.name + ' (' + weakest.val + '/100) కోసం రోజూ 25 నిమిషాలు NCERT ఉదాహరణలు చేయండి.',
+      'அடிப்படைச் சீரமைப்பு: ' + weakest.name + ' (' + weakest.val + '/100) பாடத்தில் தினமும் 25 நிமிடம் பயிற்சி செய்யுங்கள்.'
+    );
+  }
+  return L(
+    'Preview ' + topMatchName + ' foundations: read 1 introductory chapter on NCERT/DIKSHA for 20 mins.',
+    topMatchName + ' की शुरुआत के लिए NCERT/DIKSHA से 20 मिनट 1 शुरुआती पाठ देखें।',
+    topMatchName + ' పునాది కోసం NCERT/DIKSHA లో 20 నిమిషాలు మొదటి పాఠం చూడండి.',
+    topMatchName + ' அடிப்படைக்கு NCERT/DIKSHA-இல் 20 நிமிடம் முதல் பாடம் பாருங்கள்.'
+  );
+}
+
 export function getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang, variantOffset) {
     const L = function (en, hi, te, ta) {
       return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
@@ -1071,44 +1059,13 @@ export function getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang, va
     const altMatch = matchResult.matches && matchResult.matches[1];
     const altMatchName = altMatch ? loc(altMatch.def.shortName, lang) : '';
     const weakest = findWeakestCoreMark(m, lang);
-
-    // Find next unchecked roadmap milestone based on roadmapDone progress
-    const rmDone = (profile && profile.roadmapDone) || {};
-    let nextRoadmapStep = '';
-    if (roadmap && roadmap.terms) {
-      for (let ti = 0; ti < roadmap.terms.length && !nextRoadmapStep; ti++) {
-    const term = roadmap.terms[ti];
-        for (let si = 0; si < term.steps.length; si++) {
-          if (!rmDone[term.id + '_' + si]) {
-            nextRoadmapStep = term.steps[si];
-            break;
-          }
-        }
-      }
-      if (!nextRoadmapStep && roadmap.terms[0] && roadmap.terms[0].steps[0]) {
-        nextRoadmapStep = roadmap.terms[0].steps[0];
-      }
-    }
-
+    const nextRoadmapStep = findNextRoadmapStep(roadmap, (profile && profile.roadmapDone) || {});
     const oppItem = (EXAMPLE_OPPORTUNITIES && EXAMPLE_OPPORTUNITIES[0])
       ? loc(EXAMPLE_OPPORTUNITIES[0].title, lang)
       : 'Olympiad / Hackathon';
     const nextExam = (deadlines || [])[0] ? deadlines[0].title : 'Official Admission Portal';
     const altShift = (variantOffset || 0) % 2 === 1;
-
-    const bridgeAction = (weakest && weakest.val < 70)
-      ? L(
-          'Concept bridge: Raise ' + weakest.name + ' (' + weakest.val + '/100) with 25 mins/day of NCERT Class 10 solved examples.',
-          'नींव सुधार: ' + weakest.name + ' (' + weakest.val + '/100) को रोज़ 25 मिनट NCERT उदाहरणों से मजबूत करें।',
-          'పునాది బలం: ' + weakest.name + ' (' + weakest.val + '/100) కోసం రోజూ 25 నిమిషాలు NCERT ఉదాహరణలు చేయండి.',
-          'அடிப்படைச் சீரமைப்பு: ' + weakest.name + ' (' + weakest.val + '/100) பாடத்தில் தினமும் 25 நிமிடம் பயிற்சி செய்யுங்கள்.'
-        )
-      : L(
-          'Preview ' + topMatchName + ' foundations: read 1 introductory chapter on NCERT/DIKSHA for 20 mins.',
-          topMatchName + ' की शुरुआत के लिए NCERT/DIKSHA से 20 मिनट 1 शुरुआती पाठ देखें।',
-          topMatchName + ' పునాది కోసం NCERT/DIKSHA లో 20 నిమిషాలు మొదటి పాఠం చూడండి.',
-          topMatchName + ' அடிப்படைக்கு NCERT/DIKSHA-இல் 20 நிமிடம் முதல் பாடம் பாருங்கள்.'
-        );
+    const bridgeAction = buildWeeklyBridgeAction(weakest, topMatchName, L);
 
     const buildByTrait = {
       technology: L('Build a small calculator/tool or prepare a 1-page hackathon app pitch.', 'एक छोटा कोडिंग टूल बनाएं या हैकाथॉन ऐप आइडिया लिखें।', 'ఒక చిన్న టూల్ లేదా హ్యాకథాన్ యాప్ ఐడియా తయారు చేయండి.', 'ஒரு சிறிய செயலி அல்லது ஹேக்கத்தான் யோசனை தயார் செய்யுங்கள்.'),
@@ -1117,7 +1074,6 @@ export function getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang, va
       creative: L('Design a 4-slide visual explainer or UI sketch for a student hackathon submission.', 'किसी स्कूल हैकाथॉन या पोर्टफोलियो के लिए 4-स्लाइड विजुअल डिज़ाइन बनाएं।', 'స్టూడెంట్ హ్యాకథాన్ కోసం 4-స్లైడ్ విజువల్ లేదా UI స్కెచ్ గీయండి.', 'மாணவர் ஹேக்கத்தானுக்காக 4-பக்க வடிவமைப்பு அல்லது UI வரைபடம் உருவாக்குங்கள்.'),
       handsOn: L('Assemble a small safe hardware/LED circuit or document 1 repair with photos.', 'अपने पोर्टफोलियो के लिए 1 प्रैक्टिकल रिपेयर या सर्किट की फोटो लॉग बनाएं।', 'పోర్ట్‌ఫోలియో కోసం 1 ప్రాక్టికల్ సర్క్యూట్ లేదా రిపేర్ ఫోటో లాగ్ చేయండి.', 'தொகுப்பிற்காக 1 செய்முறை வேலை அல்லது சர்க்யூட்டைப் படம்பிடியுங்கள்.')
     };
-
     const rawItems = [
       {
         id: 'w_0',
