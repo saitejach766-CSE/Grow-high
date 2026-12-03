@@ -91,12 +91,20 @@ const NAV_ITEMS = [
   }
 ];
 
-const NAV_IDS_SET = new Set(NAV_ITEMS.map(function (n) { return n.id; }));
+const NAV_IDS_SET = new Set(
+  NAV_ITEMS.map(function (n) {
+    return n.id;
+  })
+);
+/** @type {Record<string, string>} */
 const LANG_NATIVE_MAP = {};
-LANGUAGES.forEach(function (l) { LANG_NATIVE_MAP[l.code] = l.native; });
+LANGUAGES.forEach(function (l) {
+  LANG_NATIVE_MAP[l.code] = l.native;
+});
 
 const state = {
   view: 'dashboard',
+  /** @type {'light'|'dark'} */
   theme: 'light',
   quizMatchesSubTab: 'quiz',
   opportunitiesSubTab: 'deadlines',
@@ -195,7 +203,15 @@ function computeMemoKey(p, view) {
     p.name || '',
     JSON.stringify(p.marks),
     JSON.stringify(p.quizAnswers),
-    view === 'dashboard' ? JSON.stringify(p.roadmapDone) + '|' + JSON.stringify(p.weeklyPlanDone) + '|' + JSON.stringify(p.weeklyPlanItems) + '|' + state.weeklyVariant : ''
+    view === 'dashboard'
+      ? JSON.stringify(p.roadmapDone) +
+        '|' +
+        JSON.stringify(p.weeklyPlanDone) +
+        '|' +
+        JSON.stringify(p.weeklyPlanItems) +
+        '|' +
+        state.weeklyVariant
+      : ''
   ].join('|');
 }
 
@@ -205,13 +221,18 @@ const DEADLINE_VIEWS = new Set(['dashboard', 'deadlines', 'chat']);
 function buildComputedValue(p, view, matchResult, activeStreamId, lang) {
   const roadmap = ROADMAP_VIEWS.has(view) ? getRoadmap(p, activeStreamId, lang) : null;
   const deadlines = DEADLINE_VIEWS.has(view) ? getDeadlines(p, activeStreamId, lang) : null;
-  const opportunities = view === 'deadlines' || view === 'opportunities' ? getOpportunities(p, activeStreamId, lang) : null;
+  const opportunities =
+    view === 'deadlines' || view === 'opportunities' ? getOpportunities(p, activeStreamId, lang) : null;
   const isDashReady = view === 'dashboard' && matchResult.hasEnoughData;
-  const weeklyPlan = isDashReady ? getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant) : null;
+  const weeklyPlan = isDashReady
+    ? getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant)
+    : null;
   const nextSteps = isDashReady ? getNextSteps(p, matchResult, lang) : null;
-  const parentSummary = view === 'parent' && matchResult.hasEnoughData ? getParentSummary(p, matchResult, roadmap, lang) : null;
+  const parentSummary =
+    view === 'parent' && matchResult.hasEnoughData ? getParentSummary(p, matchResult, roadmap, lang) : null;
   const totalRoadmapSteps = roadmap ? roadmap.totalSteps : 0;
-  const doneRoadmapSteps = view === 'dashboard' && roadmap ? Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone)) : 0;
+  const doneRoadmapSteps =
+    view === 'dashboard' && roadmap ? Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone)) : 0;
 
   return {
     lang: lang,
@@ -268,7 +289,7 @@ function renderHeader(c) {
   document.getElementById('brandTitle').textContent = t(lang, 'appName');
   document.getElementById('brandSub').textContent = t(lang, 'tagline');
 
-  const langSelect = document.getElementById('langSelect');
+  const langSelect = /** @type {HTMLSelectElement} */ (document.getElementById('langSelect'));
   if (langSelect.options.length === 0) {
     LANGUAGES.forEach(function (l) {
       const opt = document.createElement('option');
@@ -293,7 +314,7 @@ function renderHeader(c) {
 }
 
 function focusAndAnnounceHeading() {
-  const h1 = document.querySelector('#mainContent h1');
+  const h1 = /** @type {HTMLElement|null} */ (document.querySelector('#mainContent h1'));
   const announcer = document.getElementById('viewAnnouncer');
   if (h1) {
     if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
@@ -448,50 +469,70 @@ async function processChatQuestion(rawQuestion, forceOffline) {
     state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
   }
 
-function pushChatMessage(msg) {
-  state.profile.chatHistory.push(msg);
-  if (state.profile.chatHistory.length > MAX_CHAT_MESSAGES) {
-    state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
-  }
-}
-
-async function fetchAndAppendLiveReply(ai, clean, fresh, lang, priorHistory, videos) {
-  state.isChatBusy = true;
-  const sendBtn = /** @type {HTMLButtonElement|null} */ (document.getElementById('chatSendBtn'));
-  if (sendBtn) sendBtn.disabled = true;
-
-  const chatBox = document.getElementById('chatBox');
-  let thinkingEl = null;
-  if (chatBox) {
-    thinkingEl = document.createElement('div');
-    thinkingEl.className = 'bubble ai chat-thinking';
-    thinkingEl.textContent = t(lang, 'chatThinking');
-    chatBox.appendChild(thinkingEl);
-    chatBox.scrollTop = chatBox.scrollHeight;
+  function pushChatMessage(msg) {
+    state.profile.chatHistory.push(msg);
+    if (state.profile.chatHistory.length > MAX_CHAT_MESSAGES) {
+      state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
+    }
   }
 
-  let replyText = '';
-  let usedOfflineFallback = false;
-  try {
-    replyText = await ai.askGeminiDefault(clean, state.profile, fresh.matchResult, fresh.roadmap, fresh.deadlines, lang, priorHistory);
-  } catch (err) {
-    usedOfflineFallback = true;
-    const offlineAnswer = ai.generateCompanionReply(clean, state.profile, fresh.matchResult, fresh.roadmap, fresh.deadlines, lang, priorHistory);
-    replyText = t(lang, 'chatFallbackNotice') + '\n\n' + offlineAnswer;
+  async function fetchAndAppendLiveReply(ai, clean, fresh, lang, priorHistory, videos) {
+    state.isChatBusy = true;
+    const sendBtn = /** @type {HTMLButtonElement|null} */ (document.getElementById('chatSendBtn'));
+    if (sendBtn) sendBtn.disabled = true;
+
+    const chatBox = document.getElementById('chatBox');
+    let thinkingEl = null;
+    if (chatBox) {
+      thinkingEl = document.createElement('div');
+      thinkingEl.className = 'bubble ai chat-thinking';
+      thinkingEl.textContent = t(lang, 'chatThinking');
+      chatBox.appendChild(thinkingEl);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    let replyText = '';
+    let usedOfflineFallback = false;
+    try {
+      replyText = await ai.askGeminiDefault(
+        clean,
+        state.profile,
+        fresh.matchResult,
+        fresh.roadmap,
+        fresh.deadlines,
+        lang,
+        priorHistory
+      );
+    } catch (err) {
+      usedOfflineFallback = true;
+      const offlineAnswer = ai.generateCompanionReply(
+        clean,
+        state.profile,
+        fresh.matchResult,
+        fresh.roadmap,
+        fresh.deadlines,
+        lang,
+        priorHistory
+      );
+      replyText = t(lang, 'chatFallbackNotice') + '\n\n' + offlineAnswer;
+    }
+
+    if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl);
+    state.isChatBusy = false;
+    if (sendBtn) sendBtn.disabled = false;
+
+    const statusBar = document.getElementById('aiStatusBar');
+    if (statusBar)
+      setTrustedHtml(
+        statusBar,
+        renderAiStatusBarInner(lang, state.profile.chatHistory.length + 1, usedOfflineFallback)
+      );
+
+    const aiMsg = { role: 'ai', text: replyText.slice(0, MAX_CHAT_CHARS), videos: videos };
+    pushChatMessage(aiMsg);
+    appendChatMessageNode(aiMsg, lang);
+    saveState(true);
   }
-
-  if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl);
-  state.isChatBusy = false;
-  if (sendBtn) sendBtn.disabled = false;
-
-  const statusBar = document.getElementById('aiStatusBar');
-  if (statusBar) setTrustedHtml(statusBar, renderAiStatusBarInner(lang, state.profile.chatHistory.length + 1, usedOfflineFallback));
-
-  const aiMsg = { role: 'ai', text: replyText.slice(0, MAX_CHAT_CHARS), videos: videos };
-  pushChatMessage(aiMsg);
-  appendChatMessageNode(aiMsg, lang);
-  saveState(true);
-}
 
   const inp = /** @type {HTMLInputElement|null} */ (document.getElementById('chatInput'));
   if (inp) inp.value = '';
@@ -512,12 +553,21 @@ async function fetchAndAppendLiveReply(ai, clean, fresh, lang, priorHistory, vid
     return;
   }
 
-  const reply = ai.generateCompanionReply(clean, state.profile, fresh.matchResult, fresh.roadmap, fresh.deadlines, lang, priorHistory);
+  const reply = ai.generateCompanionReply(
+    clean,
+    state.profile,
+    fresh.matchResult,
+    fresh.roadmap,
+    fresh.deadlines,
+    lang,
+    priorHistory
+  );
   const aiMsg = { role: 'ai', text: reply.slice(0, MAX_CHAT_CHARS), videos: videos };
   pushChatMessage(aiMsg);
   appendChatMessageNode(aiMsg, lang);
   const statusBar = document.getElementById('aiStatusBar');
-  if (statusBar) setTrustedHtml(statusBar, renderAiStatusBarInner(lang, state.profile.chatHistory.length, true));
+  if (statusBar)
+    setTrustedHtml(statusBar, renderAiStatusBarInner(lang, state.profile.chatHistory.length, true));
   saveState(true);
 }
 
@@ -526,7 +576,7 @@ async function regenerateWeeklyPlan() {
   const c = getComputed('dashboard');
   const lang = c.lang;
   state.isPlanBusy = true;
-  const btn = document.getElementById('regenWeeklyPlanBtn');
+  const btn = /** @type {HTMLButtonElement|null} */ (document.getElementById('regenWeeklyPlanBtn'));
   if (btn) btn.disabled = true;
 
   try {
@@ -549,7 +599,11 @@ async function regenerateWeeklyPlan() {
   saveState(true, true);
   const refreshed = getComputed('dashboard');
   const card = document.getElementById('weeklyPlanCard');
-  if (card) setTrustedHtml(card, renderWeeklyPlanCardInner(state.profile, refreshed, state.isPlanBusy, state.showCompletedWeekly));
+  if (card)
+    setTrustedHtml(
+      card,
+      renderWeeklyPlanCardInner(state.profile, refreshed, state.isPlanBusy, state.showCompletedWeekly)
+    );
 }
 
 function render(options) {
@@ -562,53 +616,108 @@ function render(options) {
   const mainEl = document.getElementById('mainContent');
   if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('test') === '1') {
     if (document.body) document.body.classList.remove('is-landing');
-    import('../tests/self-tests.js').then(async function (mod) {
-      setTrustedHtml(mainEl, await mod.runSelfTests());
-      if (options && options.focusHeading) focusAndAnnounceHeading();
-    }).catch(function (err) {
-      setTrustedHtml(mainEl, '<div class="card"><pre class="test-fail">' + escapeHtml(err && err.stack ? err.stack : String(err)) + '</pre></div>');
-    });
+    import('../tests/self-tests.js')
+      .then(async function (mod) {
+        setTrustedHtml(mainEl, await mod.runSelfTests());
+        if (options && options.focusHeading) focusAndAnnounceHeading();
+      })
+      .catch(function (err) {
+        setTrustedHtml(
+          mainEl,
+          '<div class="card"><pre class="test-fail">' +
+            escapeHtml(err && err.stack ? err.stack : String(err)) +
+            '</pre></div>'
+        );
+      });
     return;
   }
 
-function renderChatView(mainEl, c) {
-  const initChatData = aiModuleCache
-    ? {
-        starters: aiModuleCache.getStarterQuestions(c.lang),
-        initialReply: aiModuleCache.generateCompanionReply('overview', state.profile, c.matchResult, c.roadmap, c.deadlines, c.lang, []),
-        initialVideos: aiModuleCache.getYouTubeRecommendations('overview', state.profile, c.matchResult, c.lang)
-      }
-    : { starters: [], initialReply: '', initialVideos: [] };
-  setTrustedHtml(mainEl, renderChatHtml(state.profile, c, state.pendingConsentQuestion, state.chatAlert, LANG_NATIVE_MAP, initChatData));
-  const chatBox = document.getElementById('chatBox');
-  if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
-  if (!aiModuleCache) {
-    loadAiModule().then(function () {
-      if (state.view === 'chat') render({ focusHeading: false });
-    }).catch(function () {});
+  function renderChatView(mainEl, c) {
+    const initChatData = aiModuleCache
+      ? {
+          starters: aiModuleCache.getStarterQuestions(c.lang),
+          initialReply: aiModuleCache.generateCompanionReply(
+            'overview',
+            state.profile,
+            c.matchResult,
+            c.roadmap,
+            c.deadlines,
+            c.lang,
+            []
+          ),
+          initialVideos: aiModuleCache.getYouTubeRecommendations(
+            'overview',
+            state.profile,
+            c.matchResult,
+            c.lang
+          )
+        }
+      : { starters: [], initialReply: '', initialVideos: [] };
+    setTrustedHtml(
+      mainEl,
+      renderChatHtml(
+        state.profile,
+        c,
+        state.pendingConsentQuestion,
+        state.chatAlert,
+        LANG_NATIVE_MAP,
+        initChatData
+      )
+    );
+    const chatBox = document.getElementById('chatBox');
+    if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+    if (!aiModuleCache) {
+      loadAiModule()
+        .then(function () {
+          if (state.view === 'chat') render({ focusHeading: false });
+        })
+        .catch(function () {});
+    }
   }
-}
 
-const VIEW_RENDERERS = {
-  landing: function (mainEl, c) { setTrustedHtml(mainEl, renderLandingHtml(c.lang)); },
-  profile: function (mainEl, c) { setTrustedHtml(mainEl, renderProfileHtml(state.profile, c)); },
-  quiz: function (mainEl, c) {
-    setTrustedHtml(mainEl, state.quizMatchesSubTab === 'matches'
-      ? renderMatchesHtml(state.profile, c)
-      : renderQuizHtml(state.profile, c, state.quizIndex, state.quizShowAll));
-  },
-  matches: function (mainEl, c) { setTrustedHtml(mainEl, renderMatchesHtml(state.profile, c)); },
-  roadmap: function (mainEl, c) { setTrustedHtml(mainEl, renderRoadmapHtml(state.profile, c, state.showCompletedRoadmap)); },
-  deadlines: function (mainEl, c) {
-    setTrustedHtml(mainEl, state.opportunitiesSubTab === 'opportunities'
-      ? renderOpportunitiesHtml(c)
-      : renderDeadlinesHtml(state.profile, c, state.deadlineFilter));
-  },
-  opportunities: function (mainEl, c) { setTrustedHtml(mainEl, renderOpportunitiesHtml(c)); },
-  chat: renderChatView,
-  parent: function (mainEl, c) { setTrustedHtml(mainEl, renderParentHtml(state.profile, c)); },
-  dashboard: function (mainEl, c) { setTrustedHtml(mainEl, renderDashboardHtml(state.profile, c, state.isPlanBusy, state.showCompletedWeekly)); }
-};
+  const VIEW_RENDERERS = {
+    landing: function (mainEl, c) {
+      setTrustedHtml(mainEl, renderLandingHtml(c.lang));
+    },
+    profile: function (mainEl, c) {
+      setTrustedHtml(mainEl, renderProfileHtml(state.profile, c));
+    },
+    quiz: function (mainEl, c) {
+      setTrustedHtml(
+        mainEl,
+        state.quizMatchesSubTab === 'matches'
+          ? renderMatchesHtml(state.profile, c)
+          : renderQuizHtml(state.profile, c, state.quizIndex, state.quizShowAll)
+      );
+    },
+    matches: function (mainEl, c) {
+      setTrustedHtml(mainEl, renderMatchesHtml(state.profile, c));
+    },
+    roadmap: function (mainEl, c) {
+      setTrustedHtml(mainEl, renderRoadmapHtml(state.profile, c, state.showCompletedRoadmap));
+    },
+    deadlines: function (mainEl, c) {
+      setTrustedHtml(
+        mainEl,
+        state.opportunitiesSubTab === 'opportunities'
+          ? renderOpportunitiesHtml(c)
+          : renderDeadlinesHtml(state.profile, c, state.deadlineFilter)
+      );
+    },
+    opportunities: function (mainEl, c) {
+      setTrustedHtml(mainEl, renderOpportunitiesHtml(c));
+    },
+    chat: renderChatView,
+    parent: function (mainEl, c) {
+      setTrustedHtml(mainEl, renderParentHtml(state.profile, c));
+    },
+    dashboard: function (mainEl, c) {
+      setTrustedHtml(
+        mainEl,
+        renderDashboardHtml(state.profile, c, state.isPlanBusy, state.showCompletedWeekly)
+      );
+    }
+  };
 
   const renderer = VIEW_RENDERERS[state.view] || VIEW_RENDERERS.dashboard;
   renderer(mainEl, c);
@@ -626,7 +735,8 @@ function updateQuizNodesInPlace() {
   const pctDone = Math.round((quiz.answeredCount / total) * 100);
 
   const badge = document.getElementById('quizCountBadge');
-  if (badge) badge.textContent = t(lang, 'quizCompletedBadge', { answered: quiz.answeredCount, total: total });
+  if (badge)
+    badge.textContent = t(lang, 'quizCompletedBadge', { answered: quiz.answeredCount, total: total });
   const track = document.getElementById('quizProgressTrack');
   if (track) track.setAttribute('aria-valuenow', String(quiz.answeredCount));
   const fill = document.getElementById('quizProgressFill');
@@ -662,7 +772,11 @@ function handleLiveSandboxSlider(slider) {
     area.classList.add('live-pulse');
   }
   const wpCard = document.getElementById('weeklyPlanCard');
-  if (wpCard) setTrustedHtml(wpCard, renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly));
+  if (wpCard)
+    setTrustedHtml(
+      wpCard,
+      renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly)
+    );
   if (wasExample) renderStatusBanner(updated);
 }
 
@@ -678,7 +792,10 @@ function selectQuizOption(quizOpt, shouldAdvance) {
     render({ focusHeading: false });
     const nextGroup = document.querySelector('#mainContent [role="radiogroup"]');
     if (nextGroup) {
-      const targetRadio = nextGroup.querySelector('[role="radio"][aria-checked="true"]') || nextGroup.querySelector('[role="radio"]');
+      const targetRadio = /** @type {HTMLElement|null} */ (
+        nextGroup.querySelector('[role="radio"][aria-checked="true"]') ||
+          nextGroup.querySelector('[role="radio"]')
+      );
       if (targetRadio && typeof targetRadio.focus === 'function') targetRadio.focus();
     }
     return;
@@ -697,15 +814,36 @@ function selectQuizOption(quizOpt, shouldAdvance) {
 }
 
 const ACTION_HANDLERS = {
-  loadExample: function () { loadExampleProfile(); },
-  landingStart: function () { navigateTo('profile'); },
-  landingDemo: function () { state.view = 'dashboard'; loadExampleProfile(); },
-  saveToQuiz: function () { saveState(false, true); navigateTo('quiz'); },
-  regenWeeklyPlan: function () { regenerateWeeklyPlan(); },
+  loadExample: function () {
+    loadExampleProfile();
+  },
+  landingStart: function () {
+    navigateTo('profile');
+  },
+  landingDemo: function () {
+    state.view = 'dashboard';
+    loadExampleProfile();
+  },
+  saveToQuiz: function () {
+    saveState(false, true);
+    navigateTo('quiz');
+  },
+  regenWeeklyPlan: function () {
+    regenerateWeeklyPlan();
+  },
   toggleCompletedWeekly: function () {
     state.showCompletedWeekly = !state.showCompletedWeekly;
     const wpCard = document.getElementById('weeklyPlanCard');
-    if (wpCard) setTrustedHtml(wpCard, renderWeeklyPlanCardInner(state.profile, getComputed('dashboard'), state.isPlanBusy, state.showCompletedWeekly));
+    if (wpCard)
+      setTrustedHtml(
+        wpCard,
+        renderWeeklyPlanCardInner(
+          state.profile,
+          getComputed('dashboard'),
+          state.isPlanBusy,
+          state.showCompletedWeekly
+        )
+      );
   },
   toggleCompletedRoadmap: function () {
     state.showCompletedRoadmap = !state.showCompletedRoadmap;
@@ -730,7 +868,9 @@ function handleProfileControlClick(main, target) {
     saveState(true, false);
     const numInp = /** @type {HTMLInputElement|null} */ (document.getElementById('num_' + id));
     if (numInp) numInp.value = '';
-    const rngInp = /** @type {HTMLInputElement|null} */ (main.querySelector('[data-range-mark="' + id + '"]'));
+    const rngInp = /** @type {HTMLInputElement|null} */ (
+      main.querySelector('[data-range-mark="' + id + '"]')
+    );
     if (rngInp) rngInp.value = String(DEFAULT_SLIDER_MARK);
     return true;
   }
@@ -763,7 +903,10 @@ function handleProfileControlClick(main, target) {
 
 function handleQuizAndMatchClick(target) {
   const quizOpt = target.closest('[data-q]');
-  if (quizOpt) { selectQuizOption(quizOpt, true); return true; }
+  if (quizOpt) {
+    selectQuizOption(quizOpt, true);
+    return true;
+  }
   if (target.closest('#toggleQuizModeBtn')) {
     state.quizShowAll = !state.quizShowAll;
     render({ focusHeading: false });
@@ -778,11 +921,17 @@ function handleQuizAndMatchClick(target) {
     return true;
   }
   if (target.closest('#quizPrevBtn')) {
-    if (state.quizIndex > 0) { state.quizIndex--; render({ focusHeading: false }); }
+    if (state.quizIndex > 0) {
+      state.quizIndex--;
+      render({ focusHeading: false });
+    }
     return true;
   }
   if (target.closest('#quizNextBtn')) {
-    if (state.quizIndex < QUIZ_QUESTIONS.length - 1) { state.quizIndex++; render({ focusHeading: false }); }
+    if (state.quizIndex < QUIZ_QUESTIONS.length - 1) {
+      state.quizIndex++;
+      render({ focusHeading: false });
+    }
     return true;
   }
   const chooseStreamBtn = target.closest('[data-choose-stream]');
@@ -804,9 +953,16 @@ function handleQuizAndMatchClick(target) {
 
 function handleChatAndMiscClick(target) {
   const dlFilterBtn = target.closest('[data-dl-filter]');
-  if (dlFilterBtn) { state.deadlineFilter = dlFilterBtn.getAttribute('data-dl-filter'); render({ focusHeading: false }); return; }
+  if (dlFilterBtn) {
+    state.deadlineFilter = dlFilterBtn.getAttribute('data-dl-filter');
+    render({ focusHeading: false });
+    return;
+  }
   const starterBtn = target.closest('[data-starter]');
-  if (starterBtn) { processChatQuestion(starterBtn.getAttribute('data-starter'), false); return; }
+  if (starterBtn) {
+    processChatQuestion(starterBtn.getAttribute('data-starter'), false);
+    return;
+  }
   if (target.closest('#consentAllowBtn')) {
     setGeminiConsent(true);
     const pending = state.pendingConsentQuestion;
@@ -844,7 +1000,9 @@ function handleMarkNumberInput(main, target) {
   } else {
     const clamped = Math.max(0, Math.min(100, Number(raw)));
     state.profile.marks[id] = Number.isNaN(clamped) ? '' : Math.round(clamped);
-    const slider = /** @type {HTMLInputElement|null} */ (main.querySelector('[data-range-mark="' + id + '"]'));
+    const slider = /** @type {HTMLInputElement|null} */ (
+      main.querySelector('[data-range-mark="' + id + '"]')
+    );
     if (slider && state.profile.marks[id] !== '') slider.value = String(state.profile.marks[id]);
   }
   saveState(true, false);
@@ -852,7 +1010,10 @@ function handleMarkNumberInput(main, target) {
 }
 
 function handleMainInput(main, target) {
-  if (target.id === 'liveMathsSlider' || target.id === 'liveSciSlider') { handleLiveSandboxSlider(target); return; }
+  if (target.id === 'liveMathsSlider' || target.id === 'liveSciSlider') {
+    handleLiveSandboxSlider(target);
+    return;
+  }
   if (target.id === 'chatInput') {
     const cntEl = document.getElementById('chatCharCounter');
     const len = target.value.length;
@@ -889,9 +1050,18 @@ function handleMainChange(target) {
     saveState(true, false);
     const updated = getComputed('dashboard');
     const area = document.getElementById('livePreviewArea');
-    if (area) { setTrustedHtml(area, renderLivePreviewHtml(updated)); area.classList.remove('live-pulse'); void area.offsetWidth; area.classList.add('live-pulse'); }
+    if (area) {
+      setTrustedHtml(area, renderLivePreviewHtml(updated));
+      area.classList.remove('live-pulse');
+      void area.offsetWidth;
+      area.classList.add('live-pulse');
+    }
     const wpCard = document.getElementById('weeklyPlanCard');
-    if (wpCard) setTrustedHtml(wpCard, renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly));
+    if (wpCard)
+      setTrustedHtml(
+        wpCard,
+        renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly)
+      );
     return;
   }
   if (target.id === 'profState' || target.id === 'profBoard') {
@@ -901,7 +1071,10 @@ function handleMainChange(target) {
     renderStatusBanner(getComputed('profile'));
     return;
   }
-  if (target.id === 'profLang') { setLanguage(target.value); return; }
+  if (target.id === 'profLang') {
+    setLanguage(target.value);
+    return;
+  }
   if (target.hasAttribute('data-rm-step')) {
     const key = target.getAttribute('data-rm-step');
     if (!state.profile.roadmapDone) state.profile.roadmapDone = {};
@@ -918,7 +1091,16 @@ function handleMainChange(target) {
     else delete state.profile.weeklyPlanDone[key];
     saveState(true, false);
     const wpCard = document.getElementById('weeklyPlanCard');
-    if (wpCard) setTrustedHtml(wpCard, renderWeeklyPlanCardInner(state.profile, getComputed('dashboard'), state.isPlanBusy, state.showCompletedWeekly));
+    if (wpCard)
+      setTrustedHtml(
+        wpCard,
+        renderWeeklyPlanCardInner(
+          state.profile,
+          getComputed('dashboard'),
+          state.isPlanBusy,
+          state.showCompletedWeekly
+        )
+      );
   }
 }
 
@@ -932,7 +1114,7 @@ function handleQuizRadioKeydown(e) {
   const curIdx = radios.indexOf(radio);
   if (curIdx === -1) return;
   e.preventDefault();
-  const delta = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+  const delta = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
   const nextRadio = radios[(curIdx + delta + radios.length) % radios.length];
   nextRadio.focus();
   selectQuizOption(nextRadio, false);
@@ -941,7 +1123,8 @@ function bindDelegatedEvents() {
   const main = document.getElementById('mainContent');
 
   main.addEventListener('click', function (e) {
-    const target = e.target;
+    const target = /** @type {Element|null} */ (e.target);
+    if (!target) return;
 
     const goBtn = target.closest('[data-go]');
     if (goBtn) {
@@ -961,7 +1144,8 @@ function bindDelegatedEvents() {
 
     const doTab = target.closest('[data-do-tab]');
     if (doTab) {
-      state.opportunitiesSubTab = doTab.getAttribute('data-do-tab') === 'opportunities' ? 'opportunities' : 'deadlines';
+      state.opportunitiesSubTab =
+        doTab.getAttribute('data-do-tab') === 'opportunities' ? 'opportunities' : 'deadlines';
       render({ focusHeading: false });
       return;
     }
@@ -982,9 +1166,10 @@ function bindDelegatedEvents() {
 
   main.addEventListener('keydown', handleQuizRadioKeydown);
   main.addEventListener('submit', function (e) {
-    if (e.target && e.target.id === 'chatForm') {
+    const formTarget = /** @type {Element|null} */ (e.target);
+    if (formTarget && formTarget.id === 'chatForm') {
       e.preventDefault();
-      const inp = document.getElementById('chatInput');
+      const inp = /** @type {HTMLInputElement|null} */ (document.getElementById('chatInput'));
       if (inp) processChatQuestion(inp.value, false);
     }
   });
@@ -1003,7 +1188,8 @@ export async function init() {
   await loadLanguagePack(state.profile.language || 'en');
 
   document.getElementById('stepNav').addEventListener('click', function (e) {
-    const btn = e.target.closest('[data-nav]');
+    const target = /** @type {Element|null} */ (e.target);
+    const btn = target && target.closest('[data-nav]');
     if (btn) navigateTo(btn.getAttribute('data-nav'));
   });
 
@@ -1012,7 +1198,8 @@ export async function init() {
   });
 
   document.getElementById('langSelect').addEventListener('change', function (e) {
-    setLanguage(e.target.value);
+    const sel = /** @type {HTMLSelectElement|null} */ (e.target);
+    if (sel) setLanguage(sel.value);
   });
 
   document.getElementById('themeToggleBtn').addEventListener('click', function () {
@@ -1031,7 +1218,13 @@ export async function init() {
   bindDelegatedEvents();
   render({ focusHeading: false });
 
-  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
+  if (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    typeof window !== 'undefined' &&
+    window.location &&
+    window.location.protocol !== 'file:'
+  ) {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 }

@@ -25,33 +25,46 @@ const PRECACHE_ASSETS = [
   './src/i18n/ta.js'
 ];
 
-self.addEventListener('install', function (event) {
-  event.waitUntil(
+/** @typedef {{ waitUntil(p: Promise<unknown>): void }} SWExtendableEvent */
+/** @typedef {{ request: Request, respondWith(r: Promise<Response|undefined>): void }} SWFetchEvent */
+/** @typedef {{ location: Location, skipWaiting(): Promise<void>, clients: { claim(): Promise<void> }, addEventListener(type: string, fn: (e: unknown) => void): void }} SWGlobalScope */
+
+const swSelf = /** @type {SWGlobalScope} */ (/** @type {unknown} */ (self));
+
+swSelf.addEventListener('install', function (event) {
+  const extEvent = /** @type {SWExtendableEvent} */ (event);
+  extEvent.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
       return cache.addAll(PRECACHE_ASSETS);
     })
   );
-  self.skipWaiting();
+  swSelf.skipWaiting();
 });
 
-self.addEventListener('activate', function (event) {
-  event.waitUntil(
+swSelf.addEventListener('activate', function (event) {
+  const extEvent = /** @type {SWExtendableEvent} */ (event);
+  extEvent.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(
         keys
-          .filter(function (k) { return k !== CACHE_NAME; })
-          .map(function (k) { return caches.delete(k); })
+          .filter(function (k) {
+            return k !== CACHE_NAME;
+          })
+          .map(function (k) {
+            return caches.delete(k);
+          })
       );
     })
   );
-  self.clients.claim();
+  swSelf.clients.claim();
 });
 
-self.addEventListener('fetch', function (event) {
-  const req = event.request;
+swSelf.addEventListener('fetch', function (event) {
+  const fetchEvent = /** @type {SWFetchEvent} */ (event);
+  const req = fetchEvent.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== swSelf.location.origin || url.pathname.startsWith('/api/')) return;
 
   const isHtmlOrJs =
     req.mode === 'navigate' ||
@@ -60,7 +73,7 @@ self.addEventListener('fetch', function (event) {
     url.pathname.endsWith('.js');
 
   if (isHtmlOrJs) {
-    event.respondWith(
+    fetchEvent.respondWith(
       fetch(req)
         .then(function (resp) {
           if (resp && resp.ok) {
@@ -78,7 +91,7 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  event.respondWith(
+  fetchEvent.respondWith(
     caches.match(req).then(function (cached) {
       if (cached) return cached;
       return fetch(req).then(function (resp) {

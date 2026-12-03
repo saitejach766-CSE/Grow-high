@@ -45,7 +45,7 @@ export async function loadLanguagePack(lang) {
  */
 export function t(lang, key, vars) {
   const dict = UI[lang] || UI.en;
-  let str = dict[key] !== undefined ? dict[key] : (UI.en[key] !== undefined ? UI.en[key] : key);
+  let str = dict[key] !== undefined ? dict[key] : UI.en[key] !== undefined ? UI.en[key] : key;
   if (vars) {
     Object.keys(vars).forEach(function (k) {
       str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(vars[k]));

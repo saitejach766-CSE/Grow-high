@@ -24,6 +24,7 @@ export default [
         Event: 'readonly',
         KeyboardEvent: 'readonly',
         URL: 'readonly',
+        Response: 'readonly',
         AbortController: 'readonly',
         confirm: 'readonly',
         console: 'readonly',

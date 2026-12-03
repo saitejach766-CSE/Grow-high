@@ -22,7 +22,11 @@ export const MAX_CHAT_MESSAGES = 50;
 export const MAX_CHAT_CHARS = 2000;
 export const MAX_NAME_CHARS = 60;
 
-const LANGUAGES_BY_CODE = new Set(LANGUAGES.map(function (l) { return l.code; }));
+const LANGUAGES_BY_CODE = new Set(
+  LANGUAGES.map(function (l) {
+    return l.code;
+  })
+);
 
 function sanitizeMarks(rawMarks, targetMarks) {
   if (!rawMarks || typeof rawMarks !== 'object' || Array.isArray(rawMarks)) return;
@@ -67,7 +71,12 @@ function sanitizeWeeklyPlan(raw, base) {
   const items = raw.weeklyPlanItems.map(function (item) {
     return typeof item === 'string' ? item.slice(0, 300) : '';
   });
-  if (items.some(function (s) { return !s; })) return;
+  if (
+    items.some(function (s) {
+      return !s;
+    })
+  )
+    return;
   base.weeklyPlanItems = items;
   base.weeklyPlanSource = raw.weeklyPlanSource === 'live' ? 'live' : 'offline';
 }
@@ -137,10 +146,16 @@ export function sanitizeProfile(raw) {
  */
 export function detectSystemTheme() {
   try {
-    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+    ) {
       return 'dark';
     }
-  } catch (e) { /* ignore storage error */ }
+  } catch (e) {
+    /* ignore storage error */
+  }
   return 'light';
 }
 
@@ -169,7 +184,9 @@ export function loadPersistedState(validViews) {
         }
       }
     }
-  } catch (e) { /* ignore storage error */ }
+  } catch (e) {
+    /* ignore storage error */
+  }
 
   return { theme: theme, view: view, profile: profile };
 }
@@ -185,7 +202,9 @@ export function flushPersistedState(view, profile, theme) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ view: view, profile: profile }));
     localStorage.setItem(THEME_KEY, theme);
-  } catch (e) { /* ignore storage error */ }
+  } catch (e) {
+    /* ignore storage error */
+  }
 }
 
 /**
@@ -208,7 +227,9 @@ export function setGeminiConsent(granted) {
   try {
     if (granted) localStorage.setItem(GEMINI_CONSENT_KEY, '1');
     else localStorage.removeItem(GEMINI_CONSENT_KEY);
-  } catch (e) { /* ignore storage error */ }
+  } catch (e) {
+    /* ignore storage error */
+  }
 }
 
 /**
@@ -218,5 +239,7 @@ export function clearAllPersistedData() {
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(GEMINI_CONSENT_KEY);
-  } catch (e) { /* ignore storage error */ }
+  } catch (e) {
+    /* ignore storage error */
+  }
 }

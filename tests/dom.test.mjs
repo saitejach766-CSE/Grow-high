@@ -9,7 +9,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
 async function flushMicrotasks(ms) {
-  await new Promise(function (resolve) { setTimeout(resolve, ms || 30); });
+  await new Promise(function (resolve) {
+    setTimeout(resolve, ms || 30);
+  });
 }
 
 test('DOM integration: language sets html[lang], navigation moves focus to h1, quiz arrow keys, consent + fallback', async function () {
@@ -24,12 +26,12 @@ test('DOM integration: language sets html[lang], navigation moves focus to h1, q
   globalThis.HTMLElement = win.HTMLElement;
   globalThis.Event = win.Event;
   globalThis.KeyboardEvent = win.KeyboardEvent;
-  if (!win.scrollTo) win.scrollTo = function () {};
+  win.scrollTo = function () {};
   win.HTMLElement.prototype.focus = function () {
     Object.defineProperty(win.document, 'activeElement', { configurable: true, value: this });
   };
   globalThis.fetch = async function () {
-    return { ok: false, status: 503 };
+    return new Response(null, { status: 503 });
   };
 
   const { init } = await import('../src/app.js');
@@ -67,6 +69,7 @@ test('DOM integration: language sets html[lang], navigation moves focus to h1, q
   assert.equal(win.document.querySelectorAll('#mainContent .opportunity-card').length, 5);
 
   // 3. Quiz radiogroup supports ArrowDown/ArrowUp keyboard navigation & auto-advance moves focus to next radiogroup
+  win.document.querySelector('[data-nav="quiz"]').click();
   const radios = win.document.querySelectorAll('[role="radiogroup"] [role="radio"]');
   assert.ok(radios.length >= 3);
   radios[0].dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
@@ -83,6 +86,7 @@ test('DOM integration: language sets html[lang], navigation moves focus to h1, q
 
   // 4. Chat log role & consent notice blocks sends without consent
   win.document.querySelector('[data-nav="chat"]').click();
+  await flushMicrotasks(80);
   const chatBoxEl = win.document.getElementById('chatBox');
   assert.equal(chatBoxEl.getAttribute('role'), 'log');
   assert.equal(chatBoxEl.getAttribute('aria-live'), 'polite');
@@ -112,7 +116,80 @@ test('DOM integration: language sets html[lang], navigation moves focus to h1, q
       const axeRes = await axe.run(win.document.getElementById('mainContent'), {
         rules: { 'color-contrast': { enabled: false } }
       });
-      assert.equal(axeRes.violations.length, 0, 'axe violations in ' + lng + '/' + vid + ': ' + JSON.stringify(axeRes.violations));
+      assert.equal(
+        axeRes.violations.length,
+        0,
+        'axe violations in ' + lng + '/' + vid + ': ' + JSON.stringify(axeRes.violations)
+      );
     }
   }
+
+  // 6. Interactive controls coverage: quiz buttons, profile inputs, dashboard sandbox, roadmap, deadlines, theme & wipe
+  win.document.querySelector('[data-nav="quiz"]').click();
+  win.document.getElementById('toggleQuizModeBtn').click();
+  win.document.getElementById('toggleQuizModeBtn').click();
+  win.document.getElementById('quizNextBtn').click();
+  win.document.getElementById('quizPrevBtn').click();
+  win.document.getElementById('resetQuizBtn').click();
+
+  win.document.querySelector('[data-nav="profile"]').click();
+  const profName = /** @type {HTMLInputElement} */ (win.document.getElementById('profName'));
+  profName.value = 'Riya';
+  profName.dispatchEvent(new win.Event('input', { bubbles: true }));
+  const numM = /** @type {HTMLInputElement} */ (win.document.getElementById('num_maths'));
+  numM.value = '88';
+  numM.dispatchEvent(new win.Event('input', { bubbles: true }));
+  win.document.querySelector('[data-clear-mark="computer"]').click();
+  win.document.querySelector('[data-budget="low"]').click();
+  win.document.querySelector('[data-away="no"]').click();
+  const profState = /** @type {HTMLSelectElement} */ (win.document.getElementById('profState'));
+  profState.value = 'TS';
+  profState.dispatchEvent(new win.Event('change', { bubbles: true }));
+
+  win.document.querySelector('[data-nav="dashboard"]').click();
+  const liveMaths = /** @type {HTMLInputElement} */ (win.document.getElementById('liveMathsSlider'));
+  liveMaths.value = '91';
+  liveMaths.dispatchEvent(new win.Event('input', { bubbles: true }));
+  const liveQ12 = /** @type {HTMLSelectElement} */ (win.document.getElementById('liveQ12Select'));
+  liveQ12.value = 'b';
+  liveQ12.dispatchEvent(new win.Event('change', { bubbles: true }));
+  const wpCb = /** @type {HTMLInputElement|null} */ (win.document.querySelector('[data-wp-step]'));
+  if (wpCb) {
+    wpCb.checked = true;
+    wpCb.dispatchEvent(new win.Event('change', { bubbles: true }));
+  }
+  win.document.getElementById('regenWeeklyPlanBtn').click();
+  await flushMicrotasks(40);
+
+  win.document.querySelector('[data-nav="roadmap"]').click();
+  const rmCb = /** @type {HTMLInputElement|null} */ (win.document.querySelector('[data-rm-step]'));
+  if (rmCb) {
+    rmCb.checked = true;
+    rmCb.dispatchEvent(new win.Event('change', { bubbles: true }));
+  }
+  const toggleRmBtn = win.document.querySelector('[data-action="toggleCompletedRoadmap"]');
+  if (toggleRmBtn) /** @type {HTMLElement} */ (toggleRmBtn).click();
+
+  win.document.querySelector('[data-nav="deadlines"]').click();
+  const dlFilter = win.document.querySelector('[data-dl-filter="scholarship"]');
+  if (dlFilter) /** @type {HTMLElement} */ (dlFilter).click();
+
+  win.document.querySelector('[data-nav="chat"]').click();
+  const chatInput = /** @type {HTMLInputElement} */ (win.document.getElementById('chatInput'));
+  chatInput.value = 'x'.repeat(550);
+  chatInput.dispatchEvent(new win.Event('input', { bubbles: true }));
+  win.document
+    .getElementById('chatForm')
+    .dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(chatInput.getAttribute('aria-invalid'), 'true');
+  win.document.getElementById('clearChatBtn').click();
+
+  win.document.getElementById('themeToggleBtn').click();
+  win.confirm = function () {
+    return true;
+  };
+  win.document.getElementById('deleteDataBtn').click();
+  assert.ok(win.document.getElementById('statusBanner').classList.contains('empty'));
+  win.document.getElementById('loadExampleFooterBtn').click();
+  assert.ok(!win.document.getElementById('statusBanner').classList.contains('empty'));
 });
