@@ -19,19 +19,24 @@ export const UI = {
  * @returns {Promise<object>} Loaded dictionary object.
  */
 export async function loadLanguagePack(lang) {
-  const code = UI[lang] ? lang : lang;
+  const code = typeof lang === 'string' ? lang : 'en';
   if (UI[code]) return UI[code];
 
-  let mod = null;
-  if (code === 'hi') {
-    mod = await import('./hi.js');
-  } else if (code === 'te') {
-    mod = await import('./te.js');
-  } else if (code === 'ta') {
-    mod = await import('./ta.js');
-  } else {
-    return UI.en;
-  }
+  const loaders = {
+    hi: function () {
+      return import('./hi.js');
+    },
+    te: function () {
+      return import('./te.js');
+    },
+    ta: function () {
+      return import('./ta.js');
+    }
+  };
+  const loader = loaders[code];
+  if (!loader) return UI.en;
+
+  const mod = await loader();
   UI[code] = mod.default;
   return UI[code];
 }

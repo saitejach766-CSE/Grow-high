@@ -21,6 +21,7 @@ export const SAVE_DEBOUNCE_MS = 300;
 export const MAX_CHAT_MESSAGES = 50;
 export const MAX_CHAT_CHARS = 2000;
 export const MAX_NAME_CHARS = 60;
+const MAX_WEEKLY_ITEM_CHARS = 300;
 
 const LANGUAGES_BY_CODE = new Set(
   LANGUAGES.map(function (l) {
@@ -36,7 +37,7 @@ function sanitizeMarks(rawMarks, targetMarks) {
       targetMarks[k] = '';
     } else {
       const n = Number(val);
-      targetMarks[k] = Number.isNaN(n) ? '' : Math.max(0, Math.min(100, Math.round(n)));
+      targetMarks[k] = Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : '';
     }
   });
 }
@@ -69,7 +70,7 @@ function sanitizeDoneMap(rawMap, validKeys) {
 function sanitizeWeeklyPlan(raw, base) {
   if (!Array.isArray(raw.weeklyPlanItems) || raw.weeklyPlanItems.length !== 5) return;
   const items = raw.weeklyPlanItems.map(function (item) {
-    return typeof item === 'string' ? item.slice(0, 300) : '';
+    return typeof item === 'string' ? item.slice(0, MAX_WEEKLY_ITEM_CHARS) : '';
   });
   if (
     items.some(function (s) {
@@ -111,6 +112,10 @@ function sanitizeChatHistory(rawHistory) {
   return validMsgs;
 }
 
+function pickAllowed(val, allowedSet, fallback) {
+  return typeof val === 'string' && allowedSet.has(val) ? val : fallback;
+}
+
 /**
  * Sanitizes a persisted or imported student profile against known schemas, IDs, and caps.
  * @param {any} raw Unvalidated profile payload.
@@ -124,9 +129,9 @@ export function sanitizeProfile(raw) {
   base.isExample = Boolean(raw.isExample);
   base.name = typeof raw.name === 'string' ? raw.name.slice(0, MAX_NAME_CHARS) : '';
   base.state = typeof raw.state === 'string' && STATES_BY_ID.has(raw.state) ? raw.state : 'MH';
-  base.board = ALLOWED_BOARDS.has(raw.board) ? raw.board : 'CBSE';
-  base.budget = ALLOWED_BUDGETS.has(raw.budget) ? raw.budget : 'medium';
-  base.awayFromHome = ALLOWED_AWAY.has(raw.awayFromHome) ? raw.awayFromHome : 'nearby';
+  base.board = pickAllowed(raw.board, ALLOWED_BOARDS, 'CBSE');
+  base.budget = pickAllowed(raw.budget, ALLOWED_BUDGETS, 'medium');
+  base.awayFromHome = pickAllowed(raw.awayFromHome, ALLOWED_AWAY, 'nearby');
   base.chosenStream =
     typeof raw.chosenStream === 'string' && STREAMS_BY_ID.has(raw.chosenStream) ? raw.chosenStream : null;
 
@@ -153,10 +158,17 @@ export function detectSystemTheme() {
     ) {
       return 'dark';
     }
-  } catch (e) {
+  } catch {
     /* ignore storage error */
   }
   return 'light';
+}
+
+function restoreSavedProfileAndView(raw, validViews) {
+  const parsed = raw ? JSON.parse(raw) : null;
+  if (!parsed || !parsed.profile || typeof parsed.profile !== 'object') return null;
+  const view = parsed.view && validViews && validViews.has(parsed.view) ? parsed.view : 'dashboard';
+  return { view: view, profile: sanitizeProfile(parsed.profile) };
 }
 
 /**
@@ -174,17 +186,12 @@ export function loadPersistedState(validViews) {
     if (savedTheme === 'dark' || savedTheme === 'light') {
       theme = savedTheme;
     }
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.profile && typeof parsed.profile === 'object') {
-        profile = sanitizeProfile(parsed.profile);
-        if (parsed.view && validViews && validViews.has(parsed.view)) {
-          view = parsed.view;
-        }
-      }
+    const restored = restoreSavedProfileAndView(localStorage.getItem(STORAGE_KEY), validViews);
+    if (restored) {
+      profile = restored.profile;
+      view = restored.view;
     }
-  } catch (e) {
+  } catch {
     /* ignore storage error */
   }
 
@@ -202,7 +209,7 @@ export function flushPersistedState(view, profile, theme) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ view: view, profile: profile }));
     localStorage.setItem(THEME_KEY, theme);
-  } catch (e) {
+  } catch {
     /* ignore storage error */
   }
 }
@@ -214,7 +221,7 @@ export function flushPersistedState(view, profile, theme) {
 export function hasGeminiConsent() {
   try {
     return localStorage.getItem(GEMINI_CONSENT_KEY) === '1';
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -227,7 +234,7 @@ export function setGeminiConsent(granted) {
   try {
     if (granted) localStorage.setItem(GEMINI_CONSENT_KEY, '1');
     else localStorage.removeItem(GEMINI_CONSENT_KEY);
-  } catch (e) {
+  } catch {
     /* ignore storage error */
   }
 }
@@ -239,7 +246,7 @@ export function clearAllPersistedData() {
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(GEMINI_CONSENT_KEY);
-  } catch (e) {
+  } catch {
     /* ignore storage error */
   }
 }

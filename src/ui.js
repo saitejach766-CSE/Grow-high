@@ -1,5 +1,5 @@
 // @ts-check
-import { t, loc } from './i18n/index.js';
+import { LANGUAGES, t, loc } from './i18n/index.js';
 import { SUBJECTS, BOARDS, STATES, QUIZ_QUESTIONS } from './data.js';
 import { TRAITS, VALID_WEEKLY_KEYS, traitLabel, getStateObj, getStreamObj } from './engine.js';
 
@@ -130,9 +130,9 @@ export function buildStatusBannerModel(profile, c) {
       '<span><span class="badge secondary">' +
       escapeHtml(t(lang, 'customBadge')) +
       '</span> ' +
-      escapeHtml(labelName + ' Â· ' + profile.board + ' Â· ' + loc(stObj.name, lang)) +
+      escapeHtml(labelName + ' · ' + profile.board + ' · ' + loc(stObj.name, lang)) +
       '</span>' +
-      '<span class="muted-xs">âœ“ ' +
+      '<span class="muted-xs">✓ ' +
       escapeHtml(t(lang, 'savedIndicator')) +
       '</span>'
   };
@@ -166,7 +166,7 @@ export function renderLivePreviewHtml(c) {
         escapeHtml(m.whyThis) +
         '</div>' +
         (m.conflict
-          ? '<div class="preview-warn" role="alert">âš  ' + escapeHtml(m.conflict.flag) + '</div>'
+          ? '<div class="preview-warn" role="alert">⚠ ' + escapeHtml(m.conflict.flag) + '</div>'
           : '') +
         '</div>'
       );
@@ -180,10 +180,47 @@ export function renderLivePreviewHtml(c) {
     escapeHtml(t(lang, 'activeStreamLabel')) +
     '</strong> ' +
     escapeHtml(c.roadmap.streamName) +
-    ' Â· ' +
+    ' · ' +
     escapeHtml(c.roadmap.exams.slice(0, 2).join(', ')) +
     '</div></div>'
   );
+}
+
+function localizedCompletedLabel(lang) {
+  return loc({ en: 'Completed', hi: 'पूर्ण', te: 'పూర్తయినవి', ta: 'முடிந்தவை' }, lang);
+}
+
+function renderWeeklyStepRow(step, checked) {
+  return (
+    '<label class="check-item ' +
+    (checked ? 'done' : '') +
+    '">' +
+    '<input type="checkbox" data-wp-step="' +
+    step.id +
+    '" ' +
+    (checked ? 'checked' : '') +
+    ' />' +
+    '<span><span class="weekly-day-pill">' +
+    escapeHtml(step.days) +
+    '</span><strong>' +
+    escapeHtml(step.focus) +
+    ':</strong> ' +
+    escapeHtml(step.action) +
+    '</span>' +
+    '</label>'
+  );
+}
+
+function renderWeeklyStepsContainer(steps, checked, emptyMsg, hidden, listId) {
+  const idAttr = listId ? ' id="' + listId + '"' : '';
+  const body = steps.length
+    ? steps
+        .map(function (step) {
+          return renderWeeklyStepRow(step, checked);
+        })
+        .join('')
+    : '<p class="muted-sm">' + escapeHtml(emptyMsg) + '</p>';
+  return '<div class="weekly-plan-list"' + idAttr + (hidden ? ' hidden' : '') + '>' + body + '</div>';
 }
 
 /**
@@ -191,6 +228,7 @@ export function renderLivePreviewHtml(c) {
  * @param {object} profile Student profile.
  * @param {object} c Computed view model.
  * @param {boolean} isPlanBusy Whether Regenerate is currently running.
+ * @param {boolean} [showCompletedWeekly] Whether completed steps are shown.
  * @returns {string} Inner HTML markup for `#weeklyPlanCard`.
  */
 export function renderWeeklyPlanCardInner(profile, c, isPlanBusy, showCompletedWeekly) {
@@ -206,31 +244,27 @@ export function renderWeeklyPlanCardInner(profile, c, isPlanBusy, showCompletedW
   const doneCount = doneSteps.length;
   const totalCount = VALID_WEEKLY_KEYS ? VALID_WEEKLY_KEYS.size : c.weeklyPlan.length;
   const showDone = !!showCompletedWeekly;
-  const completedLabel = loc({ en: 'Completed', hi: 'पूर्ण', te: 'పూర్తయినవి', ta: 'முடிந்தவை' }, lang);
 
-  function renderStepRow(step, checked) {
-    return (
-      '<label class="check-item ' +
-      (checked ? 'done' : '') +
-      '">' +
-      '<input type="checkbox" data-wp-step="' +
-      step.id +
-      '" ' +
-      (checked ? 'checked' : '') +
-      ' />' +
-      '<span><span class="weekly-day-pill">' +
-      escapeHtml(step.days) +
-      '</span><strong>' +
-      escapeHtml(step.focus) +
-      ':</strong> ' +
-      escapeHtml(step.action) +
-      '</span>' +
-      '</label>'
-    );
-  }
+  const activeEmpty = loc(
+    {
+      en: 'All weekly steps completed!',
+      hi: 'सभी साप्ताहिक कदम पूरे हो गए!',
+      te: 'వారపు లక్ష్యాలన్నీ పూర్తయ్యాయి!',
+      ta: 'இந்த வார இலக்குகள் அனைத்தும் முடிந்தன!'
+    },
+    lang
+  );
+  const doneEmpty = loc(
+    {
+      en: 'No completed tasks yet.',
+      hi: 'अभी तक कोई पूर्ण कार्य नहीं।',
+      te: 'ఇంకా పూర్తయిన పనులు లేవు.',
+      ta: 'முடிந்த பணிகள் இன்னும் இல்லை.'
+    },
+    lang
+  );
 
   return (
-    '' +
     '<div class="row-between section-intro">' +
     '<div>' +
     '<h2 class="card-title">' +
@@ -246,7 +280,7 @@ export function renderWeeklyPlanCardInner(profile, c, isPlanBusy, showCompletedW
     '" id="toggleCompletedWeeklyBtn" data-action="toggleCompletedWeekly" aria-pressed="' +
     (showDone ? 'true' : 'false') +
     '">' +
-    escapeHtml(completedLabel) +
+    escapeHtml(localizedCompletedLabel(lang)) +
     ' (' +
     doneCount +
     ')' +
@@ -261,67 +295,13 @@ export function renderWeeklyPlanCardInner(profile, c, isPlanBusy, showCompletedW
     '</button>' +
     '</div>' +
     '</div>' +
-    '<div class="weekly-plan-list"' +
-    (showDone ? ' hidden' : '') +
-    '>' +
-    (activeSteps.length
-      ? activeSteps
-          .map(function (step) {
-            return renderStepRow(step, false);
-          })
-          .join('')
-      : '<p class="muted-sm">' +
-        escapeHtml(
-          loc(
-            {
-              en: 'All weekly steps completed!',
-              hi: 'सभी साप्ताहिक कदम पूरे हो गए!',
-              te: 'వారపు లక్ష్యాలన్నీ పూర్తయ్యాయి!',
-              ta: 'இந்த வார இலக்குகள் அனைத்தும் முடிந்தன!'
-            },
-            lang
-          )
-        ) +
-        '</p>') +
-    '</div>' +
-    '<div class="weekly-plan-list" id="weeklyCompletedList"' +
-    (showDone ? '' : ' hidden') +
-    '>' +
-    (doneSteps.length
-      ? doneSteps
-          .map(function (step) {
-            return renderStepRow(step, true);
-          })
-          .join('')
-      : '<p class="muted-sm">' +
-        escapeHtml(
-          loc(
-            {
-              en: 'No completed tasks yet.',
-              hi: 'अभी तक कोई पूर्ण कार्य नहीं।',
-              te: 'ఇంకా పూర్తయిన పనులు లేవు.',
-              ta: 'முடிந்த பணிகள் இன்னும் இல்லை.'
-            },
-            lang
-          )
-        ) +
-        '</p>') +
-    '</div>'
+    renderWeeklyStepsContainer(activeSteps, false, activeEmpty, showDone, '') +
+    renderWeeklyStepsContainer(doneSteps, true, doneEmpty, !showDone, 'weeklyCompletedList')
   );
 }
 
-/**
- * Renders the initial Black & Beige Get Started / Watch Demo landing page.
- * @param {string} lang Active language code.
- * @returns {string} HTML string for Landing view.
- */
-export function renderLandingHtml(lang) {
-  const L = function (en, hi, te, ta) {
-    return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
-  };
+function renderLandingHeroHead(L) {
   return (
-    '' +
-    '<section class="editorial-landing" id="landingHero">' +
     '<div class="hero-center-head">' +
     '<div class="stamp-badge" aria-hidden="true">' +
     '<svg viewBox="0 0 120 120" width="84" height="84">' +
@@ -363,45 +343,12 @@ export function renderLandingHtml(lang) {
     '</span>' +
     '</button>' +
     '</div>' +
-    '</div>' +
-    '<div class="hero-stage">' +
-    '<svg class="hero-orbits" viewBox="0 0 960 460" fill="none" aria-hidden="true">' +
-    '<ellipse cx="480" cy="230" rx="390" ry="118" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>' +
-    '<ellipse cx="480" cy="285" rx="430" ry="125" stroke="currentColor" stroke-width="1.1" opacity="0.22"/>' +
-    '</svg>' +
-    '<div class="float-note float-note--tl">' +
-    '<span class="spark-star" aria-hidden="true">✦</span>' +
-    '<strong>' +
-    escapeHtml(
-      L(
-        'Turn thoughts into progress.',
-        'सोच को प्रगति में बदलें।',
-        'ఆలోచనలను ప్రగతిగా మార్చండి.',
-        'எண்ணங்களை முன்னேற்றமாக மாற்றுங்கள்.'
-      )
-    ) +
-    '</strong>' +
-    '<span>' +
-    escapeHtml(
-      L(
-        'Capture, organize and do more.',
-        'समझें, व्यवस्थित करें और आगे बढ़ें।',
-        'గుర్తించి, ప్రణాళిక చేసి ముందుకు సాగండి.',
-        'திட்டமிட்டு மேலும் சாதிக்கவும்.'
-      )
-    ) +
-    '</span>' +
-    '</div>' +
-    '<img class="hero-portrait" src="assets/hero-student.svg" alt="' +
-    escapeHtml(
-      L(
-        'Class 10 student looking ahead',
-        'भविष्य की ओर देखते हुए कक्षा 10 का छात्र',
-        'భవిష్యత్తు వైపు చూస్తున్న విద్యార్థి',
-        'எதிர்காலத்தை நோக்கும் மாணவர்'
-      )
-    ) +
-    '" />' +
+    '</div>'
+  );
+}
+
+function renderLandingFloatCards(L) {
+  return (
     '<div class="float-cards-wrap">' +
     '<button type="button" class="float-card fc-1" data-action="landingDemo">' +
     '<div class="kpi-label">' +
@@ -467,7 +414,61 @@ export function renderLandingHtml(lang) {
     '</div>' +
     '<svg class="kpi-deco" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5 L61 28 L86 20 L74 43 L96 58 L71 65 L75 91 L52 76 L34 95 L34 69 L8 68 L26 48 L12 26 L38 30 Z" fill="currentColor"/></svg>' +
     '</button>' +
+    '</div>'
+  );
+}
+
+/**
+ * Renders the initial Black & Beige Get Started / Watch Demo landing page.
+ * @param {string} lang Active language code.
+ * @returns {string} HTML string for Landing view.
+ */
+export function renderLandingHtml(lang) {
+  const L = function (en, hi, te, ta) {
+    return loc({ en: en, hi: hi, te: te, ta: ta }, lang);
+  };
+  return (
+    '<section class="editorial-landing" id="landingHero">' +
+    renderLandingHeroHead(L) +
+    '<div class="hero-stage">' +
+    '<svg class="hero-orbits" viewBox="0 0 960 460" fill="none" aria-hidden="true">' +
+    '<ellipse cx="480" cy="230" rx="390" ry="118" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>' +
+    '<ellipse cx="480" cy="285" rx="430" ry="125" stroke="currentColor" stroke-width="1.1" opacity="0.22"/>' +
+    '</svg>' +
+    '<div class="float-note float-note--tl">' +
+    '<span class="spark-star" aria-hidden="true">✦</span>' +
+    '<strong>' +
+    escapeHtml(
+      L(
+        'Turn thoughts into progress.',
+        'सोच को प्रगति में बदलें।',
+        'ఆలోచనలను ప్రగతిగా మార్చండి.',
+        'எண்ணங்களை முன்னேற்றமாக மாற்றுங்கள்.'
+      )
+    ) +
+    '</strong>' +
+    '<span>' +
+    escapeHtml(
+      L(
+        'Capture, organize and do more.',
+        'समझें, व्यवस्थित करें और आगे बढ़ें।',
+        'గుర్తించి, ప్రణాళిక చేసి ముందుకు సాగండి.',
+        'திட்டமிட்டு மேலும் சாதிக்கவும்.'
+      )
+    ) +
+    '</span>' +
     '</div>' +
+    '<img class="hero-portrait" src="assets/hero-student.svg" alt="' +
+    escapeHtml(
+      L(
+        'Class 10 student looking ahead',
+        'भविष्य की ओर देखते हुए कक्षा 10 का छात्र',
+        'భవిష్యత్తు వైపు చూస్తున్న విద్యార్థి',
+        'எதிர்காலத்தை நோக்கும் மாணவர்'
+      )
+    ) +
+    '" />' +
+    renderLandingFloatCards(L) +
     '<div class="float-note float-note--br">' +
     '<span class="spark-star" aria-hidden="true">✦</span>' +
     '<strong>' +
@@ -492,52 +493,8 @@ function liveMarkOrDefault(val) {
   return val === '' || val == null ? DEFAULT_LIVE_MARK : Number(val);
 }
 
-/**
- * Renders the Dashboard screen HTML.
- * @param {object} profile Student profile.
- * @param {object} c Computed view model.
- * @param {boolean} isPlanBusy Whether Regenerate is currently in flight.
- * @param {boolean} [showCompletedWeekly] Whether completed weekly items are shown.
- * @returns {string} HTML string for Dashboard view.
- */
-export function renderDashboardHtml(profile, c, isPlanBusy, showCompletedWeekly) {
-  const lang = c.lang;
-  const quiz = c.matchResult.quiz;
-  const chosenObj = profile.chosenStream ? getStreamObj(profile.chosenStream) : null;
-  const topMatch = c.matchResult.matches[0];
-
-  const streamDisplay = chosenObj
-    ? loc(chosenObj.shortName, lang)
-    : topMatch
-      ? loc(topMatch.def.shortName, lang) + ' *'
-      : t(lang, 'notChosenLabel');
-
-  const nextView = resolveDashNextView(c, quiz, profile);
-  const mathsVal = liveMarkOrDefault(profile.marks.maths);
-  const sciVal = liveMarkOrDefault(profile.marks.science);
-  const q12Ans = profile.quizAnswers.q12 || 'a';
-
-  let html =
-    '' +
-    '<section class="hero-landing">' +
-    '<div class="hero-copy">' +
-    '<h1 class="hero-title" tabindex="-1">' +
-    escapeHtml(t(lang, 'dashTitle')) +
-    '</h1>' +
-    '<p class="hero-lead">' +
-    escapeHtml(t(lang, 'dashSubtitle')) +
-    '</p>' +
-    '<div class="hero-cta">' +
-    '<button type="button" class="btn-primary" id="dashContinueBtn" data-go="' +
-    nextView +
-    '">' +
-    escapeHtml(t(lang, 'continueBtn')) +
-    ' →</button>' +
-    '<button type="button" class="btn-secondary" data-action="loadExample">' +
-    escapeHtml(t(lang, 'loadExampleBtn')) +
-    '</button>' +
-    '</div>' +
-    '</div>' +
+function renderDashKpiGrid(quiz, streamDisplay, c, lang) {
+  return (
     '<div class="kpi-grid">' +
     '<button type="button" class="kpi-box" data-go="quiz">' +
     '<div class="kpi-label">' +
@@ -581,17 +538,12 @@ export function renderDashboardHtml(profile, c, isPlanBusy, showCompletedWeekly)
     '</div>' +
     '<svg class="kpi-deco" viewBox="0 0 100 100" aria-hidden="true"><rect x="22" y="22" width="56" height="56" fill="currentColor"/><rect x="22" y="22" width="56" height="56" fill="currentColor" transform="rotate(45 50 50)"/></svg>' +
     '</button>' +
-    '</div>' +
-    '</section>';
+    '</div>'
+  );
+}
 
-  if (c.weeklyPlan && c.weeklyPlan.length) {
-    html +=
-      '<section class="card" id="weeklyPlanCard">' +
-      renderWeeklyPlanCardInner(profile, c, isPlanBusy, showCompletedWeekly) +
-      '</section>';
-  }
-
-  html +=
+function renderDashSandboxCard(mathsVal, sciVal, q12Ans, c, lang) {
+  return (
     '<section class="card" id="liveSandboxCard">' +
     '<h2 class="card-title">' +
     escapeHtml(t(lang, 'liveDemoTitle')) +
@@ -648,67 +600,110 @@ export function renderDashboardHtml(profile, c, isPlanBusy, showCompletedWeekly)
     '<div id="livePreviewArea">' +
     renderLivePreviewHtml(c) +
     '</div>' +
-    '</section>';
+    '</section>'
+  );
+}
 
-  if (c.nextSteps) {
-    html +=
-      '' +
-      '<section>' +
-      '<div class="screen-head section-intro">' +
-      '<h2 class="card-title">' +
-      escapeHtml(t(lang, 'nextStepsTitle')) +
-      '</h2>' +
-      '<p>' +
-      escapeHtml(t(lang, 'nextStepsSub')) +
-      '</p>' +
-      '</div>' +
-      '<div class="next-steps-grid">' +
-      '<div class="ns-card"><h3>' +
-      escapeHtml(t(lang, 'nsLearn')) +
-      '</h3><p>' +
-      escapeHtml(c.nextSteps.learn) +
-      '</p></div>' +
-      '<div class="ns-card"><h3>' +
-      escapeHtml(t(lang, 'nsBuild')) +
-      '</h3><p>' +
-      escapeHtml(c.nextSteps.build) +
-      '</p></div>' +
-      '<div class="ns-card"><h3>' +
-      escapeHtml(t(lang, 'nsIdentity')) +
-      '</h3><p>' +
-      escapeHtml(c.nextSteps.identity) +
-      '</p></div>' +
-      '<div class="ns-card"><h3>' +
-      escapeHtml(t(lang, 'nsIntern')) +
-      '</h3><p>' +
-      escapeHtml(c.nextSteps.intern) +
-      '</p></div>' +
-      '</div>' +
-      '</section>';
-  }
-
-  return html;
+function renderDashNextStepsSection(nextSteps, lang) {
+  if (!nextSteps) return '';
+  return (
+    '<section>' +
+    '<div class="screen-head section-intro">' +
+    '<h2 class="card-title">' +
+    escapeHtml(t(lang, 'nextStepsTitle')) +
+    '</h2>' +
+    '<p>' +
+    escapeHtml(t(lang, 'nextStepsSub')) +
+    '</p>' +
+    '</div>' +
+    '<div class="next-steps-grid">' +
+    '<div class="ns-card"><h3>' +
+    escapeHtml(t(lang, 'nsLearn')) +
+    '</h3><p>' +
+    escapeHtml(nextSteps.learn) +
+    '</p></div>' +
+    '<div class="ns-card"><h3>' +
+    escapeHtml(t(lang, 'nsBuild')) +
+    '</h3><p>' +
+    escapeHtml(nextSteps.build) +
+    '</p></div>' +
+    '<div class="ns-card"><h3>' +
+    escapeHtml(t(lang, 'nsIdentity')) +
+    '</h3><p>' +
+    escapeHtml(nextSteps.identity) +
+    '</p></div>' +
+    '<div class="ns-card"><h3>' +
+    escapeHtml(t(lang, 'nsIntern')) +
+    '</h3><p>' +
+    escapeHtml(nextSteps.intern) +
+    '</p></div>' +
+    '</div>' +
+    '</section>'
+  );
 }
 
 /**
- * Renders the Profile Setup screen HTML.
+ * Renders the Dashboard screen HTML.
  * @param {object} profile Student profile.
  * @param {object} c Computed view model.
- * @returns {string} HTML string for Profile view.
+ * @param {boolean} isPlanBusy Whether Regenerate is currently in flight.
+ * @param {boolean} [showCompletedWeekly] Whether completed weekly items are shown.
+ * @returns {string} HTML string for Dashboard view.
  */
-export function renderProfileHtml(profile, c) {
+export function renderDashboardHtml(profile, c, isPlanBusy, showCompletedWeekly) {
   const lang = c.lang;
+  const quiz = c.matchResult.quiz;
+  const chosenObj = profile.chosenStream ? getStreamObj(profile.chosenStream) : null;
+  const topMatch = c.matchResult.matches[0];
+
+  const streamDisplay = chosenObj
+    ? loc(chosenObj.shortName, lang)
+    : topMatch
+      ? loc(topMatch.def.shortName, lang) + ' *'
+      : t(lang, 'notChosenLabel');
+
+  const nextView = resolveDashNextView(c, quiz, profile);
+  const mathsVal = liveMarkOrDefault(profile.marks.maths);
+  const sciVal = liveMarkOrDefault(profile.marks.science);
+  const q12Ans = profile.quizAnswers.q12 || 'a';
 
   let html =
-    '' +
-    '<div class="screen-head">' +
-    '<h1 tabindex="-1">' +
-    escapeHtml(t(lang, 'profileTitle')) +
+    '<section class="hero-landing">' +
+    '<div class="hero-copy">' +
+    '<h1 class="hero-title" tabindex="-1">' +
+    escapeHtml(t(lang, 'dashTitle')) +
     '</h1>' +
-    '<p>' +
-    escapeHtml(t(lang, 'profileSub')) +
+    '<p class="hero-lead">' +
+    escapeHtml(t(lang, 'dashSubtitle')) +
     '</p>' +
+    '<div class="hero-cta">' +
+    '<button type="button" class="btn-primary" id="dashContinueBtn" data-go="' +
+    nextView +
+    '">' +
+    escapeHtml(t(lang, 'continueBtn')) +
+    ' →</button>' +
+    '<button type="button" class="btn-secondary" data-action="loadExample">' +
+    escapeHtml(t(lang, 'loadExampleBtn')) +
+    '</button>' +
     '</div>' +
+    '</div>' +
+    renderDashKpiGrid(quiz, streamDisplay, c, lang) +
+    '</section>';
+
+  if (c.weeklyPlan && c.weeklyPlan.length) {
+    html +=
+      '<section class="card" id="weeklyPlanCard">' +
+      renderWeeklyPlanCardInner(profile, c, isPlanBusy, showCompletedWeekly) +
+      '</section>';
+  }
+
+  html += renderDashSandboxCard(mathsVal, sciVal, q12Ans, c, lang);
+  html += renderDashNextStepsSection(c.nextSteps, lang);
+  return html;
+}
+
+function renderProfileBasicsCard(profile, lang) {
+  return (
     '<section class="card">' +
     '<div class="field">' +
     '<label for="profName">' +
@@ -761,133 +756,164 @@ export function renderProfileHtml(profile, c) {
     escapeHtml(t(lang, 'langLabel')) +
     '</label>' +
     '<select id="profLang" class="select">' +
-    ['en', 'hi', 'te', 'ta']
-      .map(function (code) {
-        const labels = {
-          en: 'English (English)',
-          hi: 'à¤¹à¤¿à¤¨à¥à¤¦à¥€ (Hindi)',
-          te: 'à°¤à±†à°²à±à°—à± (Telugu)',
-          ta: 'à®¤à®®à®¿à®´à¯ (Tamil)'
-        };
-        return (
-          '<option value="' +
-          code +
-          '" ' +
-          (profile.language === code ? 'selected' : '') +
-          '>' +
-          escapeHtml(labels[code]) +
-          '</option>'
-        );
-      })
-      .join('') +
+    LANGUAGES.map(function (l) {
+      return (
+        '<option value="' +
+        l.code +
+        '" ' +
+        (profile.language === l.code ? 'selected' : '') +
+        '>' +
+        escapeHtml(l.native + ' (' + l.label + ')') +
+        '</option>'
+      );
+    }).join('') +
     '</select>' +
     '</div>' +
-    '</section>';
+    '</section>'
+  );
+}
 
-  html +=
+function renderProfileMarkRow(subj, val, lang) {
+  const hasVal = val !== '' && val !== null && val !== undefined;
+  return (
+    '<div class="mark-row">' +
+    '<div class="mark-top">' +
+    '<label id="lbl_' +
+    subj.id +
+    '" class="mark-label" for="num_' +
+    subj.id +
+    '">' +
+    escapeHtml(loc(subj.label, lang)) +
+    '</label>' +
+    '<button type="button" class="btn-ghost-sm" data-clear-mark="' +
+    subj.id +
+    '">' +
+    escapeHtml(t(lang, 'clearMark')) +
+    '</button>' +
+    '</div>' +
+    '<div class="mark-controls">' +
+    '<input type="number" min="0" max="100" inputmode="numeric" class="mark-num" id="num_' +
+    subj.id +
+    '" value="' +
+    (hasVal ? escapeHtml(val) : '') +
+    '" placeholder="0–100" data-num-mark="' +
+    subj.id +
+    '" />' +
+    '</div>' +
+    '</div>'
+  );
+}
+
+function renderProfileMarksCard(profile, c, lang) {
+  const warn = !c.matchResult.hasEnoughData
+    ? '<div class="conflict-box" role="alert">' + escapeHtml(t(lang, 'marksMissingWarn')) + '</div>'
+    : '';
+  const rows = SUBJECTS.map(function (subj) {
+    return renderProfileMarkRow(subj, profile.marks[subj.id], lang);
+  }).join('');
+  return (
     '<section class="card">' +
     '<h2 class="card-title">' +
     escapeHtml(t(lang, 'marksTitle')) +
     '</h2>' +
     '<p class="muted-sm">' +
     escapeHtml(t(lang, 'marksHint')) +
-    '</p>';
+    '</p>' +
+    warn +
+    rows +
+    '</section>'
+  );
+}
 
-  if (!c.matchResult.hasEnoughData) {
-    html += '<div class="conflict-box" role="alert">' + escapeHtml(t(lang, 'marksMissingWarn')) + '</div>';
-  }
+function renderProfileSegGroup(labelId, labelKey, fieldClass, attrName, options, currentVal, lang) {
+  return (
+    '<div class="field' +
+    fieldClass +
+    '">' +
+    '<label id="' +
+    labelId +
+    '">' +
+    escapeHtml(t(lang, labelKey)) +
+    '</label>' +
+    '<div class="seg-group" role="group" aria-labelledby="' +
+    labelId +
+    '">' +
+    options
+      .map(function (opt) {
+        const isSel = currentVal === opt.value;
+        return (
+          '<button type="button" class="seg-btn ' +
+          (isSel ? 'active' : '') +
+          '" ' +
+          attrName +
+          '="' +
+          opt.value +
+          '" aria-pressed="' +
+          isSel +
+          '">' +
+          escapeHtml(t(lang, opt.key)) +
+          '</button>'
+        );
+      })
+      .join('') +
+    '</div>' +
+    '</div>'
+  );
+}
 
-  SUBJECTS.forEach(function (subj) {
-    const subjName = loc(subj.label, lang);
-    const val = profile.marks[subj.id];
-    const hasVal = val !== '' && val !== null && val !== undefined;
-    const labelId = 'lbl_' + subj.id;
-    html +=
-      '' +
-      '<div class="mark-row">' +
-      '<div class="mark-top">' +
-      '<label id="' +
-      labelId +
-      '" class="mark-label" for="num_' +
-      subj.id +
-      '">' +
-      escapeHtml(subjName) +
-      '</label>' +
-      '<button type="button" class="btn-ghost-sm" data-clear-mark="' +
-      subj.id +
-      '">' +
-      escapeHtml(t(lang, 'clearMark')) +
-      '</button>' +
-      '</div>' +
-      '<div class="mark-controls">' +
-      '<input type="number" min="0" max="100" inputmode="numeric" class="mark-num" id="num_' +
-      subj.id +
-      '" value="' +
-      (hasVal ? escapeHtml(val) : '') +
-      '" placeholder="0–100" data-num-mark="' +
-      subj.id +
-      '" />' +
-      '</div>' +
-      '</div>';
-  });
-  html += '</section>';
-
-  html +=
+/**
+ * Renders the Profile Setup screen HTML.
+ * @param {object} profile Student profile.
+ * @param {object} c Computed view model.
+ * @returns {string} HTML string for Profile view.
+ */
+export function renderProfileHtml(profile, c) {
+  const lang = c.lang;
+  const budgetOpts = [
+    { value: 'low', key: 'budgetLow' },
+    { value: 'medium', key: 'budgetMedium' },
+    { value: 'high', key: 'budgetHigh' }
+  ];
+  const awayOpts = [
+    { value: 'yes', key: 'awayYes' },
+    { value: 'nearby', key: 'awayNearby' },
+    { value: 'no', key: 'awayNo' }
+  ];
+  return (
+    '<div class="screen-head">' +
+    '<h1 tabindex="-1">' +
+    escapeHtml(t(lang, 'profileTitle')) +
+    '</h1>' +
+    '<p>' +
+    escapeHtml(t(lang, 'profileSub')) +
+    '</p>' +
+    '</div>' +
+    renderProfileBasicsCard(profile, lang) +
+    renderProfileMarksCard(profile, c, lang) +
     '<section class="card">' +
-    '<div class="field">' +
-    '<label id="budgetGroupLbl">' +
-    escapeHtml(t(lang, 'budgetLabel')) +
-    '</label>' +
-    '<div class="seg-group" role="group" aria-labelledby="budgetGroupLbl">' +
-    ['low', 'medium', 'high']
-      .map(function (b) {
-        const key = b === 'low' ? 'budgetLow' : b === 'medium' ? 'budgetMedium' : 'budgetHigh';
-        const isSel = profile.budget === b;
-        return (
-          '<button type="button" class="seg-btn ' +
-          (isSel ? 'active' : '') +
-          '" data-budget="' +
-          b +
-          '" aria-pressed="' +
-          isSel +
-          '">' +
-          escapeHtml(t(lang, key)) +
-          '</button>'
-        );
-      })
-      .join('') +
-    '</div>' +
-    '</div>' +
-    '<div class="field field-flush">' +
-    '<label id="awayGroupLbl">' +
-    escapeHtml(t(lang, 'awayLabel')) +
-    '</label>' +
-    '<div class="seg-group" role="group" aria-labelledby="awayGroupLbl">' +
-    ['yes', 'nearby', 'no']
-      .map(function (a) {
-        const key = a === 'yes' ? 'awayYes' : a === 'nearby' ? 'awayNearby' : 'awayNo';
-        const isSel = profile.awayFromHome === a;
-        return (
-          '<button type="button" class="seg-btn ' +
-          (isSel ? 'active' : '') +
-          '" data-away="' +
-          a +
-          '" aria-pressed="' +
-          isSel +
-          '">' +
-          escapeHtml(t(lang, key)) +
-          '</button>'
-        );
-      })
-      .join('') +
-    '</div>' +
-    '</div>' +
+    renderProfileSegGroup(
+      'budgetGroupLbl',
+      'budgetLabel',
+      '',
+      'data-budget',
+      budgetOpts,
+      profile.budget,
+      lang
+    ) +
+    renderProfileSegGroup(
+      'awayGroupLbl',
+      'awayLabel',
+      ' field-flush',
+      'data-away',
+      awayOpts,
+      profile.awayFromHome,
+      lang
+    ) +
     '</section>' +
     '<button type="button" class="btn-primary btn-full" id="saveToQuizBtn" data-action="saveToQuiz">' +
     escapeHtml(t(lang, 'nextToQuiz')) +
-    '</button>';
-
-  return html;
+    '</button>'
+  );
 }
 
 /**
@@ -946,6 +972,72 @@ function renderQuizMatchesTabsHtml(lang, activeSub) {
   );
 }
 
+function renderQuizQuestionCard(q, idx, total, selected, quizShowAll, lang) {
+  const titleId = 'qtitle_' + q.id;
+  const optionsHtml = q.options
+    .map(function (opt, oIdx) {
+      const isSel = selected === opt.id;
+      const tabIdx = isSel || (!selected && oIdx === 0) ? '0' : '-1';
+      return (
+        '<button type="button" role="radio" aria-checked="' +
+        isSel +
+        '" tabindex="' +
+        tabIdx +
+        '" class="quiz-option ' +
+        (isSel ? 'selected' : '') +
+        '" data-q="' +
+        q.id +
+        '" data-opt="' +
+        opt.id +
+        '">' +
+        '<span class="opt-letter" aria-hidden="true">' +
+        String.fromCharCode(65 + oIdx) +
+        '</span>' +
+        '<span>' +
+        escapeHtml(loc(opt.label, lang)) +
+        '</span>' +
+        '</button>'
+      );
+    })
+    .join('');
+
+  const navFooter = quizShowAll
+    ? ''
+    : '<div class="btn-row row-between btn-row-mt">' +
+      '<button type="button" class="btn-secondary" id="quizPrevBtn" ' +
+      (idx === 0 ? 'disabled' : '') +
+      '>' +
+      escapeHtml(t(lang, 'quizPrev')) +
+      '</button>' +
+      (idx < total - 1
+        ? '<button type="button" class="btn-primary" id="quizNextBtn">' +
+          escapeHtml(t(lang, 'quizNext')) +
+          '</button>'
+        : '<button type="button" class="btn-primary" id="quizFinishBtn" data-go="matches">' +
+          escapeHtml(t(lang, 'quizSeeMatches')) +
+          '</button>') +
+      '</div>';
+
+  return (
+    '<section class="card">' +
+    '<div class="progress-kicker">' +
+    escapeHtml(t(lang, 'quizProgress', { n: idx + 1, total: total })) +
+    '</div>' +
+    '<h2 id="' +
+    titleId +
+    '" class="card-title">' +
+    escapeHtml(loc(q.prompt, lang)) +
+    '</h2>' +
+    '<div role="radiogroup" aria-labelledby="' +
+    titleId +
+    '">' +
+    optionsHtml +
+    '</div>' +
+    navFooter +
+    '</section>'
+  );
+}
+
 /**
  * Renders the 12-question Interest Quiz screen HTML.
  * @param {object} profile Student profile.
@@ -959,9 +1051,26 @@ export function renderQuizHtml(profile, c, quizIndex, quizShowAll) {
   const quiz = c.matchResult.quiz;
   const total = QUIZ_QUESTIONS.length;
   const pctDone = Math.round((quiz.answeredCount / total) * 100);
+  const listToShow = quizShowAll
+    ? QUIZ_QUESTIONS.map(function (q, i) {
+        return { q: q, idx: i };
+      })
+    : [{ q: QUIZ_QUESTIONS[quizIndex], idx: quizIndex }];
 
-  let html =
-    '' +
+  const questionCards = listToShow
+    .map(function (item) {
+      return renderQuizQuestionCard(
+        item.q,
+        item.idx,
+        total,
+        profile.quizAnswers[item.q.id],
+        quizShowAll,
+        lang
+      );
+    })
+    .join('');
+
+  return (
     '<div class="screen-head">' +
     '<h1 tabindex="-1">' +
     escapeHtml(t(lang, 'quizTitle')) +
@@ -996,81 +1105,8 @@ export function renderQuizHtml(profile, c, quizIndex, quizShowAll) {
     pctWidthClass(pctDone) +
     '"></div>' +
     '</div>' +
-    '</section>';
-
-  const listToShow = quizShowAll
-    ? QUIZ_QUESTIONS.map(function (q, i) {
-        return { q: q, idx: i };
-      })
-    : [{ q: QUIZ_QUESTIONS[quizIndex], idx: quizIndex }];
-
-  listToShow.forEach(function (item) {
-    const q = item.q;
-    const idx = item.idx;
-    const selected = profile.quizAnswers[q.id];
-    const titleId = 'qtitle_' + q.id;
-    html +=
-      '<section class="card">' +
-      '<div class="progress-kicker">' +
-      escapeHtml(t(lang, 'quizProgress', { n: idx + 1, total: total })) +
-      '</div>' +
-      '<h2 id="' +
-      titleId +
-      '" class="card-title">' +
-      escapeHtml(loc(q.prompt, lang)) +
-      '</h2>' +
-      '<div role="radiogroup" aria-labelledby="' +
-      titleId +
-      '">' +
-      q.options
-        .map(function (opt, oIdx) {
-          const isSel = selected === opt.id;
-          const tabIdx = isSel || (!selected && oIdx === 0) ? '0' : '-1';
-          return (
-            '<button type="button" role="radio" aria-checked="' +
-            isSel +
-            '" tabindex="' +
-            tabIdx +
-            '" class="quiz-option ' +
-            (isSel ? 'selected' : '') +
-            '" data-q="' +
-            q.id +
-            '" data-opt="' +
-            opt.id +
-            '">' +
-            '<span class="opt-letter" aria-hidden="true">' +
-            String.fromCharCode(65 + oIdx) +
-            '</span>' +
-            '<span>' +
-            escapeHtml(loc(opt.label, lang)) +
-            '</span>' +
-            '</button>'
-          );
-        })
-        .join('') +
-      '</div>';
-
-    if (!quizShowAll) {
-      html +=
-        '<div class="btn-row row-between btn-row-mt">' +
-        '<button type="button" class="btn-secondary" id="quizPrevBtn" ' +
-        (idx === 0 ? 'disabled' : '') +
-        '>' +
-        escapeHtml(t(lang, 'quizPrev')) +
-        '</button>' +
-        (idx < total - 1
-          ? '<button type="button" class="btn-primary" id="quizNextBtn">' +
-            escapeHtml(t(lang, 'quizNext')) +
-            '</button>'
-          : '<button type="button" class="btn-primary" id="quizFinishBtn" data-go="matches">' +
-            escapeHtml(t(lang, 'quizSeeMatches')) +
-            '</button>') +
-        '</div>';
-    }
-    html += '</section>';
-  });
-
-  html +=
+    '</section>' +
+    questionCards +
     '<section class="card">' +
     '<h3 class="card-title">' +
     escapeHtml(t(lang, 'traitsTitle')) +
@@ -1084,9 +1120,96 @@ export function renderQuizHtml(profile, c, quizIndex, quizShowAll) {
     '</section>' +
     '<button type="button" class="btn-primary btn-full" id="quizGoMatchesBtn" data-go="matches">' +
     escapeHtml(t(lang, 'quizSeeMatches')) +
-    '</button>';
+    '</button>'
+  );
+}
 
-  return html;
+function renderMatchConflictHtml(conflict, lang) {
+  if (!conflict) return '';
+  return (
+    '<div class="conflict-box" role="alert">' +
+    '<strong>⚠ ' +
+    escapeHtml(t(lang, 'conflictTitle')) +
+    ':</strong> ' +
+    escapeHtml(conflict.flag) +
+    '<div class="conflict-action"><strong>' +
+    escapeHtml(t(lang, 'whatToDoLabel')) +
+    ':</strong> ' +
+    escapeHtml(conflict.action) +
+    '</div>' +
+    '</div>'
+  );
+}
+
+function renderMatchCard(m, idx, isChosen, lang) {
+  return (
+    '<article class="card match-card pin-card ' +
+    (isChosen ? 'chosen' : '') +
+    '">' +
+    '<div class="match-head">' +
+    '<div>' +
+    '<div class="match-badges">' +
+    '<span class="badge">#' +
+    (idx + 1) +
+    ' ' +
+    escapeHtml(loc(m.fitLabel, lang)) +
+    '</span>' +
+    (m.def.isVocational
+      ? '<span class="badge vocational">' + escapeHtml(t(lang, 'vocationalTag')) + '</span>'
+      : '') +
+    '</div>' +
+    '<h2 class="card-title match-title">' +
+    escapeHtml(loc(m.def.name, lang)) +
+    '</h2>' +
+    '</div>' +
+    '</div>' +
+    '<div class="why-box">' +
+    '<strong>' +
+    escapeHtml(t(lang, 'whyThisLabel')) +
+    '</strong> ' +
+    escapeHtml(m.whyThis) +
+    '</div>' +
+    '<p class="match-text"><strong>' +
+    escapeHtml(t(lang, 'whyFitsLabel')) +
+    ':</strong> ' +
+    escapeHtml(m.whyFits) +
+    '</p>' +
+    '<p class="match-careers"><strong>' +
+    escapeHtml(t(lang, 'careersLabel')) +
+    ':</strong> ' +
+    escapeHtml(loc(m.def.careers, lang)) +
+    '</p>' +
+    '<div class="pros-cons">' +
+    '<div class="pc-box"><strong>' +
+    escapeHtml(t(lang, 'prosLabel')) +
+    ':</strong><br>' +
+    escapeHtml(loc(m.def.pros, lang)) +
+    '</div>' +
+    '<div class="pc-box"><strong>' +
+    escapeHtml(t(lang, 'consLabel')) +
+    ':</strong><br>' +
+    escapeHtml(loc(m.def.cons, lang)) +
+    '</div>' +
+    '</div>' +
+    renderMatchConflictHtml(m.conflict, lang) +
+    '<div class="btn-row btn-row-mt">' +
+    '<button type="button" class="' +
+    (isChosen ? 'btn-secondary' : 'btn-primary') +
+    '" data-choose-stream="' +
+    m.id +
+    '" aria-pressed="' +
+    isChosen +
+    '">' +
+    escapeHtml(t(lang, isChosen ? 'selectedStreamBtn' : 'selectStreamBtn')) +
+    '</button>' +
+    '<button type="button" class="btn-secondary" data-open-roadmap="' +
+    m.id +
+    '">' +
+    escapeHtml(t(lang, 'goRoadmapBtn')) +
+    '</button>' +
+    '</div>' +
+    '</article>'
+  );
 }
 
 /**
@@ -1097,9 +1220,7 @@ export function renderQuizHtml(profile, c, quizIndex, quizShowAll) {
  */
 export function renderMatchesHtml(profile, c) {
   const lang = c.lang;
-
-  let html =
-    '' +
+  const header =
     '<div class="screen-head">' +
     '<h1 tabindex="-1">' +
     escapeHtml(t(lang, 'matchesTitle')) +
@@ -1111,7 +1232,8 @@ export function renderMatchesHtml(profile, c) {
     renderQuizMatchesTabsHtml(lang, 'matches');
 
   if (!c.matchResult.hasEnoughData) {
-    html +=
+    return (
+      header +
       '<div class="card"><p role="alert">' +
       escapeHtml(t(lang, 'noDataEmpty')) +
       '</p>' +
@@ -1122,137 +1244,93 @@ export function renderMatchesHtml(profile, c) {
       '<button type="button" class="btn-secondary" id="emptyLoadExBtn" data-action="loadExample">' +
       escapeHtml(t(lang, 'loadExampleBtn')) +
       '</button>' +
-      '</div></div>';
-    return html;
+      '</div></div>'
+    );
   }
 
-  html +=
+  return (
+    header +
     '<div class="pin-masonry">' +
     c.matchResult.matches
       .map(function (m, idx) {
-        const isChosen = profile.chosenStream === m.id;
-        return (
-          '' +
-          '<article class="card match-card pin-card ' +
-          (isChosen ? 'chosen' : '') +
-          '">' +
-          '<div class="match-head">' +
-          '<div>' +
-          '<div class="match-badges">' +
-          '<span class="badge">#' +
-          (idx + 1) +
-          ' ' +
-          escapeHtml(loc(m.fitLabel, lang)) +
-          '</span>' +
-          (m.def.isVocational
-            ? '<span class="badge vocational">' + escapeHtml(t(lang, 'vocationalTag')) + '</span>'
-            : '') +
-          '</div>' +
-          '<h2 class="card-title match-title">' +
-          escapeHtml(loc(m.def.name, lang)) +
-          '</h2>' +
-          '</div>' +
-          '</div>' +
-          '<div class="why-box">' +
-          '<strong>' +
-          escapeHtml(t(lang, 'whyThisLabel')) +
-          '</strong> ' +
-          escapeHtml(m.whyThis) +
-          '</div>' +
-          '<p class="match-text"><strong>' +
-          escapeHtml(t(lang, 'whyFitsLabel')) +
-          ':</strong> ' +
-          escapeHtml(m.whyFits) +
-          '</p>' +
-          '<p class="match-careers"><strong>' +
-          escapeHtml(t(lang, 'careersLabel')) +
-          ':</strong> ' +
-          escapeHtml(loc(m.def.careers, lang)) +
-          '</p>' +
-          '<div class="pros-cons">' +
-          '<div class="pc-box"><strong>' +
-          escapeHtml(t(lang, 'prosLabel')) +
-          ':</strong><br>' +
-          escapeHtml(loc(m.def.pros, lang)) +
-          '</div>' +
-          '<div class="pc-box"><strong>' +
-          escapeHtml(t(lang, 'consLabel')) +
-          ':</strong><br>' +
-          escapeHtml(loc(m.def.cons, lang)) +
-          '</div>' +
-          '</div>' +
-          (m.conflict
-            ? '<div class="conflict-box" role="alert">' +
-              '<strong>âš  ' +
-              escapeHtml(t(lang, 'conflictTitle')) +
-              ':</strong> ' +
-              escapeHtml(m.conflict.flag) +
-              '<div class="conflict-action"><strong>' +
-              escapeHtml(t(lang, 'whatToDoLabel')) +
-              ':</strong> ' +
-              escapeHtml(m.conflict.action) +
-              '</div>' +
-              '</div>'
-            : '') +
-          '<div class="btn-row btn-row-mt">' +
-          '<button type="button" class="' +
-          (isChosen ? 'btn-secondary' : 'btn-primary') +
-          '" data-choose-stream="' +
-          m.id +
-          '" aria-pressed="' +
-          isChosen +
-          '">' +
-          escapeHtml(t(lang, isChosen ? 'selectedStreamBtn' : 'selectStreamBtn')) +
-          '</button>' +
-          '<button type="button" class="btn-secondary" data-open-roadmap="' +
-          m.id +
-          '">' +
-          escapeHtml(t(lang, 'goRoadmapBtn')) +
-          '</button>' +
-          '</div>' +
-          '</article>'
-        );
+        return renderMatchCard(m, idx, profile.chosenStream === m.id, lang);
       })
       .join('') +
-    '</div>';
-
-  return html;
+    '</div>'
+  );
 }
 
-/**
- * Renders the 2-Year Roadmap screen HTML.
- * @param {object} profile Student profile.
- * @param {object} c Computed view model.
- * @returns {string} HTML string for Roadmap view.
- */
-export function renderRoadmapHtml(profile, c, showCompletedRoadmap) {
-  const lang = c.lang;
-  const stObj = getStateObj(profile.state);
-  const stName = loc(stObj.name, lang);
-  const rm = c.roadmap;
-  const showDone = !!showCompletedRoadmap;
-  const completedLabel = loc({ en: 'Completed', hi: 'पूर्ण', te: 'పూర్తయినవి', ta: 'முடிந்தவை' }, lang);
+function renderRoadmapCompletedList(completedSteps, lang) {
+  const emptyText = loc(
+    {
+      en: 'No completed milestones yet.',
+      hi: 'अभी तक कोई पूर्ण मील का पत्थर नहीं।',
+      te: 'ఇంకా పూర్తయిన మైలురాళ్ళు లేవు.',
+      ta: 'முடிந்த மைல்கற்கள் இன்னும் இல்லை.'
+    },
+    lang
+  );
+  const body = completedSteps.length
+    ? completedSteps
+        .map(function (item) {
+          return (
+            '<label class="check-item done">' +
+            '<input type="checkbox" data-rm-step="' +
+            item.key +
+            '" checked />' +
+            '<span><strong>' +
+            escapeHtml(item.termTitle) +
+            ':</strong> ' +
+            escapeHtml(item.stepText) +
+            '</span>' +
+            '</label>'
+          );
+        })
+        .join('')
+    : '<p class="muted-sm">' + escapeHtml(emptyText) + '</p>';
+  return '<div class="weekly-plan-list" id="roadmapCompletedList">' + body + '</div>';
+}
 
-  const completedSteps = [];
-  rm.terms.forEach(function (term) {
-    term.steps.forEach(function (stepText, idx) {
-      const key = term.id + '_' + idx;
-      if (profile.roadmapDone && profile.roadmapDone[key]) {
-        completedSteps.push({ key: key, termTitle: term.title, stepText: stepText });
-      }
-    });
+function renderRoadmapTermCard(term, roadmapDone, lang) {
+  const activeTermSteps = [];
+  term.steps.forEach(function (stepText, idx) {
+    const key = term.id + '_' + idx;
+    if (!(roadmapDone && roadmapDone[key])) {
+      activeTermSteps.push(
+        '<label class="check-item">' +
+          '<input type="checkbox" data-rm-step="' +
+          key +
+          '" />' +
+          '<span>' +
+          escapeHtml(stepText) +
+          '</span>' +
+          '</label>'
+      );
+    }
   });
-
+  const termDoneText = loc(
+    {
+      en: 'All steps in this term completed.',
+      hi: 'इस चरण के सभी कदम पूरे हो गए।',
+      te: 'ఈ టర్మ్‌లో అన్ని దశలు పూర్తయ్యాయి.',
+      ta: 'இந்தப் பருவத்தின் அனைத்து படிகளும் முடிந்தன.'
+    },
+    lang
+  );
   return (
-    '' +
-    '<div class="screen-head">' +
-    '<h1 tabindex="-1">' +
-    escapeHtml(t(lang, 'roadmapTitle')) +
-    '</h1>' +
-    '<p>' +
-    escapeHtml(t(lang, 'roadmapSub', { state: stName })) +
-    '</p>' +
-    '</div>' +
+    '<div class="pin-subcard">' +
+    '<h3 class="term-title">' +
+    escapeHtml(term.title) +
+    '</h3>' +
+    (activeTermSteps.length
+      ? activeTermSteps.join('')
+      : '<p class="muted-xs">' + escapeHtml(termDoneText) + '</p>') +
+    '</div>'
+  );
+}
+
+function renderRoadmapMetaCards(rm, stName, lang) {
+  return (
     '<section class="card row-between">' +
     '<div>' +
     '<div class="muted-xs">' +
@@ -1285,7 +1363,53 @@ export function renderRoadmapHtml(profile, c, showCompletedRoadmap) {
     '<p class="match-text field-flush">' +
     escapeHtml(rm.backup) +
     '</p>' +
-    '</section>' +
+    '</section>'
+  );
+}
+
+/**
+ * Renders the 2-Year Roadmap screen HTML.
+ * @param {object} profile Student profile.
+ * @param {object} c Computed view model.
+ * @param {boolean} [showCompletedRoadmap] Whether completed milestones are shown.
+ * @returns {string} HTML string for Roadmap view.
+ */
+export function renderRoadmapHtml(profile, c, showCompletedRoadmap) {
+  const lang = c.lang;
+  const stName = loc(getStateObj(profile.state).name, lang);
+  const rm = c.roadmap;
+  const showDone = !!showCompletedRoadmap;
+
+  const completedSteps = [];
+  rm.terms.forEach(function (term) {
+    term.steps.forEach(function (stepText, idx) {
+      const key = term.id + '_' + idx;
+      if (profile.roadmapDone && profile.roadmapDone[key]) {
+        completedSteps.push({ key: key, termTitle: term.title, stepText: stepText });
+      }
+    });
+  });
+
+  const body = showDone
+    ? renderRoadmapCompletedList(completedSteps, lang)
+    : '<div class="pin-masonry">' +
+      rm.terms
+        .map(function (term) {
+          return renderRoadmapTermCard(term, profile.roadmapDone, lang);
+        })
+        .join('') +
+      '</div>';
+
+  return (
+    '<div class="screen-head">' +
+    '<h1 tabindex="-1">' +
+    escapeHtml(t(lang, 'roadmapTitle')) +
+    '</h1>' +
+    '<p>' +
+    escapeHtml(t(lang, 'roadmapSub', { state: stName })) +
+    '</p>' +
+    '</div>' +
+    renderRoadmapMetaCards(rm, stName, lang) +
     '<section class="card">' +
     '<div class="row-between section-intro">' +
     '<h2 class="card-title">' +
@@ -1297,7 +1421,7 @@ export function renderRoadmapHtml(profile, c, showCompletedRoadmap) {
     '" id="toggleCompletedRoadmapBtn" data-action="toggleCompletedRoadmap" aria-pressed="' +
     (showDone ? 'true' : 'false') +
     '">' +
-    escapeHtml(completedLabel) +
+    escapeHtml(localizedCompletedLabel(lang)) +
     ' (' +
     completedSteps.length +
     ')' +
@@ -1307,84 +1431,7 @@ export function renderRoadmapHtml(profile, c, showCompletedRoadmap) {
     '</span>' +
     '</div>' +
     '</div>' +
-    (showDone
-      ? '<div class="weekly-plan-list" id="roadmapCompletedList">' +
-        (completedSteps.length
-          ? completedSteps
-              .map(function (item) {
-                return (
-                  '<label class="check-item done">' +
-                  '<input type="checkbox" data-rm-step="' +
-                  item.key +
-                  '" checked />' +
-                  '<span><strong>' +
-                  escapeHtml(item.termTitle) +
-                  ':</strong> ' +
-                  escapeHtml(item.stepText) +
-                  '</span>' +
-                  '</label>'
-                );
-              })
-              .join('')
-          : '<p class="muted-sm">' +
-            escapeHtml(
-              loc(
-                {
-                  en: 'No completed milestones yet.',
-                  hi: 'अभी तक कोई पूर्ण मील का पत्थर नहीं।',
-                  te: 'ఇంకా పూర్తయిన మైలురాళ్ళు లేవు.',
-                  ta: 'முடிந்த மைல்கற்கள் இன்னும் இல்லை.'
-                },
-                lang
-              )
-            ) +
-            '</p>') +
-        '</div>'
-      : '<div class="pin-masonry">' +
-        rm.terms
-          .map(function (term) {
-            const activeTermSteps = [];
-            term.steps.forEach(function (stepText, idx) {
-              const key = term.id + '_' + idx;
-              const checked = !!(profile.roadmapDone && profile.roadmapDone[key]);
-              if (!checked) {
-                activeTermSteps.push(
-                  '<label class="check-item">' +
-                    '<input type="checkbox" data-rm-step="' +
-                    key +
-                    '" />' +
-                    '<span>' +
-                    escapeHtml(stepText) +
-                    '</span>' +
-                    '</label>'
-                );
-              }
-            });
-            return (
-              '<div class="pin-subcard">' +
-              '<h3 class="term-title">' +
-              escapeHtml(term.title) +
-              '</h3>' +
-              (activeTermSteps.length
-                ? activeTermSteps.join('')
-                : '<p class="muted-xs">' +
-                  escapeHtml(
-                    loc(
-                      {
-                        en: 'All steps in this term completed.',
-                        hi: 'इस चरण के सभी कदम पूरे हो गए।',
-                        te: 'ఈ టర్మ్‌లో అన్ని దశలు పూర్తయ్యాయి.',
-                        ta: 'இந்தப் பருவத்தின் அனைத்து படிகளும் முடிந்தன.'
-                      },
-                      lang
-                    )
-                  ) +
-                  '</p>') +
-              '</div>'
-            );
-          })
-          .join('') +
-        '</div>') +
+    body +
     '</section>'
   );
 }
@@ -1413,6 +1460,69 @@ function renderOpportunitiesDeadlinesTabsHtml(lang, activeSub) {
   );
 }
 
+const DEADLINE_TAG_BY_TYPE = {
+  scholarship: 'filterScholarships',
+  hackathon: 'tagHackathon',
+  internship: 'tagInternship',
+  exam: 'filterExams'
+};
+
+const DEADLINE_FILTERS = [
+  { id: 'all', key: 'filterAll' },
+  { id: 'exams', key: 'filterExams' },
+  { id: 'scholarships', key: 'filterScholarships' },
+  { id: 'opportunities', key: 'filterOpportunities' }
+];
+
+function matchesDeadlineFilter(type, filter) {
+  if (filter === 'exams') return type === 'exam';
+  if (filter === 'scholarships') return type === 'scholarship';
+  if (filter === 'opportunities') return type === 'hackathon' || type === 'internship';
+  return true;
+}
+
+function renderDeadlineCard(d, lang) {
+  const isOpp = d.type === 'hackathon' || d.type === 'internship';
+  const tagKey = DEADLINE_TAG_BY_TYPE[d.type] || 'filterExams';
+  return (
+    '<article class="card deadline-card pin-card' +
+    (isOpp ? ' opportunity' : '') +
+    '">' +
+    '<div class="row-between-top">' +
+    '<h2 class="card-title match-title">' +
+    escapeHtml(d.title) +
+    '</h2>' +
+    '<span class="badge ' +
+    (isOpp ? 'opportunity-tag' : 'secondary') +
+    '">' +
+    escapeHtml(t(lang, tagKey)) +
+    '</span>' +
+    '</div>' +
+    '<p class="deadline-prep"><strong>' +
+    escapeHtml(t(lang, 'startPrepBy')) +
+    ':</strong> ' +
+    escapeHtml(d.prepBy) +
+    '</p>' +
+    '<p class="deadline-window"><strong>' +
+    escapeHtml(t(lang, 'typicalWindow')) +
+    ':</strong> ' +
+    escapeHtml(d.window) +
+    '</p>' +
+    '<div class="deadline-meta">' +
+    '<span class="confirm-pill">' +
+    escapeHtml(t(lang, 'confirmNotice')) +
+    '</span>' +
+    '<span>' +
+    escapeHtml(t(lang, 'lastChecked')) +
+    '</span>' +
+    '<span>' +
+    escapeHtml(d.portal) +
+    '</span>' +
+    '</div>' +
+    '</article>'
+  );
+}
+
 /**
  * Renders the Deadlines, Scholarships & Hackathons/Internships screen HTML.
  * @param {object} profile Student profile.
@@ -1423,63 +1533,31 @@ function renderOpportunitiesDeadlinesTabsHtml(lang, activeSub) {
 export function renderDeadlinesHtml(profile, c, filter) {
   const lang = c.lang;
   const stName = loc(getStateObj(profile.state).name, lang);
+  const cards = c.deadlines
+    .filter(function (d) {
+      return matchesDeadlineFilter(d.type, filter);
+    })
+    .map(function (d) {
+      return renderDeadlineCard(d, lang);
+    })
+    .join('');
 
-  const cards = [];
-  for (let i = 0; i < c.deadlines.length; i++) {
-    const d = c.deadlines[i];
-    if (filter === 'exams' && d.type !== 'exam') continue;
-    if (filter === 'scholarships' && d.type !== 'scholarship') continue;
-    if (filter === 'opportunities' && d.type !== 'hackathon' && d.type !== 'internship') continue;
-    const isOpp = d.type === 'hackathon' || d.type === 'internship';
-    const tagKey =
-      d.type === 'scholarship'
-        ? 'filterScholarships'
-        : d.type === 'hackathon'
-          ? 'tagHackathon'
-          : d.type === 'internship'
-            ? 'tagInternship'
-            : 'filterExams';
-    cards.push(
-      '<article class="card deadline-card pin-card' +
-        (isOpp ? ' opportunity' : '') +
-        '">' +
-        '<div class="row-between-top">' +
-        '<h2 class="card-title match-title">' +
-        escapeHtml(d.title) +
-        '</h2>' +
-        '<span class="badge ' +
-        (isOpp ? 'opportunity-tag' : 'secondary') +
-        '">' +
-        escapeHtml(t(lang, tagKey)) +
-        '</span>' +
-        '</div>' +
-        '<p class="deadline-prep"><strong>' +
-        escapeHtml(t(lang, 'startPrepBy')) +
-        ':</strong> ' +
-        escapeHtml(d.prepBy) +
-        '</p>' +
-        '<p class="deadline-window"><strong>' +
-        escapeHtml(t(lang, 'typicalWindow')) +
-        ':</strong> ' +
-        escapeHtml(d.window) +
-        '</p>' +
-        '<div class="deadline-meta">' +
-        '<span class="confirm-pill">' +
-        escapeHtml(t(lang, 'confirmNotice')) +
-        '</span>' +
-        '<span>' +
-        escapeHtml(t(lang, 'lastChecked')) +
-        '</span>' +
-        '<span>' +
-        escapeHtml(d.portal) +
-        '</span>' +
-        '</div>' +
-        '</article>'
+  const filterButtons = DEADLINE_FILTERS.map(function (f) {
+    const isSel = filter === f.id;
+    return (
+      '<button type="button" class="' +
+      (isSel ? 'btn-primary' : 'btn-secondary') +
+      '" data-dl-filter="' +
+      f.id +
+      '" aria-pressed="' +
+      isSel +
+      '">' +
+      escapeHtml(t(lang, f.key)) +
+      '</button>'
     );
-  }
+  }).join('');
 
   return (
-    '' +
     '<div class="screen-head">' +
     '<h1 tabindex="-1">' +
     escapeHtml(t(lang, 'deadlinesTitle')) +
@@ -1490,33 +1568,10 @@ export function renderDeadlinesHtml(profile, c, filter) {
     '</div>' +
     renderOpportunitiesDeadlinesTabsHtml(lang, 'deadlines') +
     '<div class="btn-row">' +
-    ['all', 'exams', 'scholarships', 'opportunities']
-      .map(function (f) {
-        const key =
-          f === 'all'
-            ? 'filterAll'
-            : f === 'exams'
-              ? 'filterExams'
-              : f === 'scholarships'
-                ? 'filterScholarships'
-                : 'filterOpportunities';
-        const isSel = filter === f;
-        return (
-          '<button type="button" class="' +
-          (isSel ? 'btn-primary' : 'btn-secondary') +
-          '" data-dl-filter="' +
-          f +
-          '" aria-pressed="' +
-          isSel +
-          '">' +
-          escapeHtml(t(lang, key)) +
-          '</button>'
-        );
-      })
-      .join('') +
+    filterButtons +
     '</div>' +
     '<div class="pin-masonry">' +
-    cards.join('') +
+    cards +
     '</div>'
   );
 }
@@ -1588,6 +1643,13 @@ export function renderOpportunitiesHtml(c) {
   );
 }
 
+function isSafeYouTubeUrl(url) {
+  return (
+    typeof url === 'string' &&
+    (url.indexOf('https://www.youtube.com/') === 0 || url.indexOf('https://youtu.be/') === 0)
+  );
+}
+
 /**
  * Renders recommended YouTube cards inside AI chat responses.
  * @param {Array<object>} videos Video link objects.
@@ -1595,19 +1657,24 @@ export function renderOpportunitiesHtml(c) {
  * @returns {string} HTML string for video referrals.
  */
 export function renderYoutubeCardsHtml(videos, lang) {
-  if (!videos || !videos.length) return '';
+  const safeVideos = Array.isArray(videos)
+    ? videos.filter(function (v) {
+        return v && isSafeYouTubeUrl(v.url);
+      })
+    : [];
+  if (!safeVideos.length) return '';
   return (
     '<div class="yt-box">' +
     '<div class="yt-heading">' +
     escapeHtml(t(lang, 'chatYoutubeLabel')) +
     '</div>' +
-    videos
+    safeVideos
       .map(function (v) {
         return (
           '<a class="yt-link" href="' +
           escapeHtml(v.url) +
           '" target="_blank" rel="noopener noreferrer">' +
-          '<span class="yt-play" aria-hidden="true">â–¶</span>' +
+          '<span class="yt-play" aria-hidden="true">▶</span>' +
           '<span><strong>' +
           escapeHtml(v.title) +
           '</strong><br><small>' +
@@ -1658,6 +1725,44 @@ export function renderAiStatusBarInner(lang, historyLen, isOfflineMode) {
   );
 }
 
+function renderConsentBoxHtml(pendingConsentQuestion, lang) {
+  if (!pendingConsentQuestion) return '';
+  return (
+    '<div class="consent-box" id="geminiConsentBox" role="dialog" aria-labelledby="consentTitle">' +
+    '<strong id="consentTitle">' +
+    escapeHtml(t(lang, 'chatConsentTitle')) +
+    '</strong>' +
+    '<p>' +
+    escapeHtml(t(lang, 'chatConsentBody')) +
+    '</p>' +
+    '<div class="btn-row">' +
+    '<button type="button" class="btn-primary" id="consentAllowBtn">' +
+    escapeHtml(t(lang, 'chatConsentAllow')) +
+    '</button>' +
+    '<button type="button" class="btn-secondary" id="consentCancelBtn">' +
+    escapeHtml(t(lang, 'chatConsentCancel')) +
+    '</button>' +
+    '</div>' +
+    '</div>'
+  );
+}
+
+function renderChatBoxInner(history, initialReply, initialVideos, lang) {
+  if (history.length === 0) {
+    return (
+      '<div class="bubble ai">' +
+      escapeHtml(initialReply) +
+      renderYoutubeCardsHtml(initialVideos, lang) +
+      '</div>'
+    );
+  }
+  return history
+    .map(function (msg) {
+      return renderBubbleHtml(msg, lang);
+    })
+    .join('');
+}
+
 /**
  * Renders the AI Career Companion Chat screen HTML.
  * @param {object} profile Student profile.
@@ -1665,6 +1770,7 @@ export function renderAiStatusBarInner(lang, historyLen, isOfflineMode) {
  * @param {string|null} pendingConsentQuestion Pending user question awaiting consent.
  * @param {string} chatAlert Current chat alert/validation string.
  * @param {Record<string, string>} langNativeMap Native language labels keyed by code.
+ * @param {object} [chatInitData] Optional preloaded AI starter/greeting payload.
  * @returns {string} HTML string for Chat view.
  */
 export function renderChatHtml(profile, c, pendingConsentQuestion, chatAlert, langNativeMap, chatInitData) {
@@ -1672,11 +1778,8 @@ export function renderChatHtml(profile, c, pendingConsentQuestion, chatAlert, la
   const initData = chatInitData || {};
   const starters = initData.starters || [];
   const history = profile.chatHistory || [];
-  const initialReply = initData.initialReply || '';
-  const initialVideos = initData.initialVideos || [];
 
   return (
-    '' +
     '<div class="screen-head">' +
     '<h1 tabindex="-1">' +
     escapeHtml(t(lang, 'chatTitle')) +
@@ -1701,24 +1804,7 @@ export function renderChatHtml(profile, c, pendingConsentQuestion, chatAlert, la
       : '') +
     '</div>' +
     '</div>' +
-    (pendingConsentQuestion
-      ? '<div class="consent-box" id="geminiConsentBox" role="dialog" aria-labelledby="consentTitle">' +
-        '<strong id="consentTitle">' +
-        escapeHtml(t(lang, 'chatConsentTitle')) +
-        '</strong>' +
-        '<p>' +
-        escapeHtml(t(lang, 'chatConsentBody')) +
-        '</p>' +
-        '<div class="btn-row">' +
-        '<button type="button" class="btn-primary" id="consentAllowBtn">' +
-        escapeHtml(t(lang, 'chatConsentAllow')) +
-        '</button>' +
-        '<button type="button" class="btn-secondary" id="consentCancelBtn">' +
-        escapeHtml(t(lang, 'chatConsentCancel')) +
-        '</button>' +
-        '</div>' +
-        '</div>'
-      : '') +
+    renderConsentBoxHtml(pendingConsentQuestion, lang) +
     '<div class="chip-list chat-chips-mb">' +
     starters
       .map(function (st) {
@@ -1733,16 +1819,7 @@ export function renderChatHtml(profile, c, pendingConsentQuestion, chatAlert, la
       .join('') +
     '</div>' +
     '<div class="chat-box" id="chatBox" role="log" aria-live="polite">' +
-    (history.length === 0
-      ? '<div class="bubble ai">' +
-        escapeHtml(initialReply) +
-        renderYoutubeCardsHtml(initialVideos, lang) +
-        '</div>'
-      : history
-          .map(function (msg) {
-            return renderBubbleHtml(msg, lang);
-          })
-          .join('')) +
+    renderChatBoxInner(history, initData.initialReply || '', initData.initialVideos || [], lang) +
     '</div>' +
     '<form class="chat-form" id="chatForm">' +
     '<label class="sr-only" for="chatInput">' +
@@ -1771,42 +1848,14 @@ export function renderChatHtml(profile, c, pendingConsentQuestion, chatAlert, la
   );
 }
 
-/**
- * Renders the One-Page Parent Summary screen HTML.
- * @param {object} profile Student profile.
- * @param {object} c Computed view model.
- * @returns {string} HTML string for Parent Summary view.
- */
-export function renderParentHtml(profile, c) {
-  const lang = c.lang;
-  const stObj = getStateObj(profile.state);
-
-  let html =
-    '' +
-    '<div class="screen-head no-print">' +
-    '<h1 tabindex="-1">' +
-    escapeHtml(t(lang, 'parentTitle')) +
-    '</h1>' +
-    '<p>' +
-    escapeHtml(t(lang, 'parentSub')) +
-    '</p>' +
-    '</div>';
-
-  if (!c.parentSummary || !c.parentSummary.activeMatch) {
-    html += '<div class="card"><p role="alert">' + escapeHtml(t(lang, 'noDataEmpty')) + '</p></div>';
-    return html;
-  }
-
-  const ps = c.parentSummary;
-  const studentName = profile.name && profile.name.trim() ? profile.name.trim() : t(lang, 'customBadge');
+function renderParentSnapshotCard(ps, quiz, lang) {
   const marksText = SUBJECTS.map(function (s) {
     const v = ps.marksSummary[s.id];
     return v !== null && v !== undefined ? loc(s.label, lang) + ': ' + v : null;
   })
     .filter(Boolean)
-    .join(' Â· ');
+    .join(' · ');
 
-  const quiz = c.matchResult.quiz;
   const top2Signals =
     traitLabel(quiz.sortedTraits[0], lang) +
     ' (' +
@@ -1817,28 +1866,7 @@ export function renderParentHtml(profile, c) {
     quiz.pct[quiz.sortedTraits[1]] +
     '%)';
 
-  html +=
-    '' +
-    '<div class="btn-row no-print">' +
-    '<button type="button" class="btn-primary" id="printSummaryBtn">ðŸ–¨ ' +
-    escapeHtml(t(lang, 'printBtn')) +
-    '</button>' +
-    '</div>' +
-    '<article class="card parent-card">' +
-    '<h2 class="card-title parent-title">' +
-    escapeHtml(t(lang, 'parentSummaryHeader')) +
-    '</h2>' +
-    '<p class="parent-meta"><strong>' +
-    escapeHtml(t(lang, 'parentStudentLine')) +
-    ':</strong> ' +
-    escapeHtml(studentName + ' Â· Class 10 ' + profile.board + ' Â· ' + loc(stObj.name, lang)) +
-    '</p>' +
-    '<p class="parent-rec"><strong>' +
-    escapeHtml(t(lang, 'parentRecLine')) +
-    ':</strong> ' +
-    '<span class="parent-rec-val">' +
-    escapeHtml(loc(ps.activeMatch.def.name, lang)) +
-    '</span></p>' +
+  return (
     '<div class="card subtle parent-snapshot">' +
     '<strong class="parent-snapshot-label">' +
     escapeHtml(t(lang, 'parentSnapshot')) +
@@ -1849,7 +1877,59 @@ export function renderParentHtml(profile, c) {
     '<p class="parent-snapshot-traits">' +
     escapeHtml(t(lang, 'traitsTitle') + ': ' + top2Signals) +
     '</p>' +
+    '</div>'
+  );
+}
+
+/**
+ * Renders the One-Page Parent Summary screen HTML.
+ * @param {object} profile Student profile.
+ * @param {object} c Computed view model.
+ * @returns {string} HTML string for Parent Summary view.
+ */
+export function renderParentHtml(profile, c) {
+  const lang = c.lang;
+  const stObj = getStateObj(profile.state);
+  const head =
+    '<div class="screen-head no-print">' +
+    '<h1 tabindex="-1">' +
+    escapeHtml(t(lang, 'parentTitle')) +
+    '</h1>' +
+    '<p>' +
+    escapeHtml(t(lang, 'parentSub')) +
+    '</p>' +
+    '</div>';
+
+  if (!c.parentSummary || !c.parentSummary.activeMatch) {
+    return head + '<div class="card"><p role="alert">' + escapeHtml(t(lang, 'noDataEmpty')) + '</p></div>';
+  }
+
+  const ps = c.parentSummary;
+  const studentName = profile.name && profile.name.trim() ? profile.name.trim() : t(lang, 'customBadge');
+
+  return (
+    head +
+    '<div class="btn-row no-print">' +
+    '<button type="button" class="btn-primary" id="printSummaryBtn">🖨 ' +
+    escapeHtml(t(lang, 'printBtn')) +
+    '</button>' +
     '</div>' +
+    '<article class="card parent-card">' +
+    '<h2 class="card-title parent-title">' +
+    escapeHtml(t(lang, 'parentSummaryHeader')) +
+    '</h2>' +
+    '<p class="parent-meta"><strong>' +
+    escapeHtml(t(lang, 'parentStudentLine')) +
+    ':</strong> ' +
+    escapeHtml(studentName + ' · Class 10 ' + profile.board + ' · ' + loc(stObj.name, lang)) +
+    '</p>' +
+    '<p class="parent-rec"><strong>' +
+    escapeHtml(t(lang, 'parentRecLine')) +
+    ':</strong> ' +
+    '<span class="parent-rec-val">' +
+    escapeHtml(loc(ps.activeMatch.def.name, lang)) +
+    '</span></p>' +
+    renderParentSnapshotCard(ps, c.matchResult.quiz, lang) +
     '<h3 class="card-title parent-points-title">' +
     escapeHtml(t(lang, 'parentTalkingPoints')) +
     '</h3>' +
@@ -1869,7 +1949,6 @@ export function renderParentHtml(profile, c) {
     '<p class="parent-disclaimer">' +
     escapeHtml(t(lang, 'parentDisclaimer')) +
     '</p>' +
-    '</article>';
-
-  return html;
+    '</article>'
+  );
 }

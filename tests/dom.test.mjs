@@ -158,6 +158,14 @@ test('DOM integration: language sets html[lang], navigation moves focus to h1, q
     wpCb.checked = true;
     wpCb.dispatchEvent(new win.Event('change', { bubbles: true }));
   }
+  const toggleWpBtn = win.document.querySelector('[data-action="toggleCompletedWeekly"]');
+  if (toggleWpBtn) {
+    /** @type {HTMLElement} */ (toggleWpBtn).click();
+    assert.equal(
+      win.document.getElementById('toggleCompletedWeeklyBtn')?.getAttribute('aria-pressed'),
+      'true'
+    );
+  }
   win.document.getElementById('regenWeeklyPlanBtn').click();
   await flushMicrotasks(40);
 
@@ -171,8 +179,15 @@ test('DOM integration: language sets html[lang], navigation moves focus to h1, q
   if (toggleRmBtn) /** @type {HTMLElement} */ (toggleRmBtn).click();
 
   win.document.querySelector('[data-nav="deadlines"]').click();
-  const dlFilter = win.document.querySelector('[data-dl-filter="scholarship"]');
-  if (dlFilter) /** @type {HTMLElement} */ (dlFilter).click();
+  const dlSubTab = /** @type {HTMLElement|null} */ (win.document.querySelector('[data-do-tab="deadlines"]'));
+  if (dlSubTab) dlSubTab.click();
+  const dlFilter = win.document.querySelector('[data-dl-filter="scholarships"]');
+  assert.ok(dlFilter !== null);
+  /** @type {HTMLElement} */ (dlFilter).click();
+  assert.equal(
+    win.document.querySelector('[data-dl-filter="scholarships"]')?.getAttribute('aria-pressed'),
+    'true'
+  );
 
   win.document.querySelector('[data-nav="chat"]').click();
   const chatInput = /** @type {HTMLInputElement} */ (win.document.getElementById('chatInput'));
@@ -183,6 +198,15 @@ test('DOM integration: language sets html[lang], navigation moves focus to h1, q
     .dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
   assert.equal(chatInput.getAttribute('aria-invalid'), 'true');
   win.document.getElementById('clearChatBtn').click();
+
+  // Declining consent after clearing chat runs offline companion without persisting consent
+  win.localStorage.removeItem('careeros_gemini_consent_v1');
+  win.document.querySelector('[data-starter]').click();
+  assert.ok(win.document.getElementById('geminiConsentBox') !== null);
+  win.document.getElementById('consentCancelBtn').click();
+  await flushMicrotasks(40);
+  assert.equal(win.localStorage.getItem('careeros_gemini_consent_v1'), null);
+  assert.ok(win.document.querySelectorAll('#chatBox .bubble').length >= 1);
 
   win.document.getElementById('themeToggleBtn').click();
   win.confirm = function () {

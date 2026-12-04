@@ -24,7 +24,6 @@ import {
   clearAllPersistedData
 } from './storage.js';
 import {
-  DEFAULT_SLIDER_MARK,
   escapeHtml,
   setTrustedHtml,
   appendTrustedHtml,
@@ -213,22 +212,26 @@ function computeMemoKey(p, view) {
 
 const ROADMAP_VIEWS = new Set(['dashboard', 'roadmap', 'chat', 'parent']);
 const DEADLINE_VIEWS = new Set(['dashboard', 'deadlines', 'chat']);
+const OPPORTUNITY_VIEWS = new Set(['deadlines', 'opportunities']);
+
+function buildDashboardExtras(p, matchResult, roadmap, deadlines, lang, totalRoadmapSteps) {
+  return {
+    weeklyPlan: getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant),
+    nextSteps: getNextSteps(p, matchResult, lang),
+    doneRoadmapSteps: Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone))
+  };
+}
 
 function buildComputedValue(p, view, matchResult, activeStreamId, lang) {
   const roadmap = ROADMAP_VIEWS.has(view) ? getRoadmap(p, activeStreamId, lang) : null;
   const deadlines = DEADLINE_VIEWS.has(view) ? getDeadlines(p, activeStreamId, lang) : null;
-  const opportunities =
-    view === 'deadlines' || view === 'opportunities' ? getOpportunities(p, activeStreamId, lang) : null;
-  const isDashReady = view === 'dashboard' && matchResult.hasEnoughData;
-  const weeklyPlan = isDashReady
-    ? getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant)
-    : null;
-  const nextSteps = isDashReady ? getNextSteps(p, matchResult, lang) : null;
-  const parentSummary =
-    view === 'parent' && matchResult.hasEnoughData ? getParentSummary(p, matchResult, roadmap, lang) : null;
+  const opportunities = OPPORTUNITY_VIEWS.has(view) ? getOpportunities(p, activeStreamId, lang) : null;
+  const hasData = Boolean(matchResult.hasEnoughData);
   const totalRoadmapSteps = roadmap ? roadmap.totalSteps : 0;
-  const doneRoadmapSteps =
-    view === 'dashboard' && roadmap ? Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone)) : 0;
+  const dash =
+    view === 'dashboard' && hasData
+      ? buildDashboardExtras(p, matchResult, roadmap, deadlines, lang, totalRoadmapSteps)
+      : { weeklyPlan: null, nextSteps: null, doneRoadmapSteps: 0 };
 
   return {
     lang: lang,
@@ -237,11 +240,11 @@ function buildComputedValue(p, view, matchResult, activeStreamId, lang) {
     roadmap: roadmap,
     deadlines: deadlines,
     opportunities: opportunities,
-    weeklyPlan: weeklyPlan,
-    nextSteps: nextSteps,
-    parentSummary: parentSummary,
+    weeklyPlan: dash.weeklyPlan,
+    nextSteps: dash.nextSteps,
+    parentSummary: view === 'parent' && hasData ? getParentSummary(p, matchResult, roadmap, lang) : null,
     totalRoadmapSteps: totalRoadmapSteps,
-    doneRoadmapSteps: doneRoadmapSteps
+    doneRoadmapSteps: dash.doneRoadmapSteps
   };
 }
 
@@ -275,36 +278,41 @@ function renderStatusBanner(c) {
   }
 }
 
+function setTextById(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
 function renderHeader(c) {
   const lang = c.lang;
   document.documentElement.lang = lang;
 
-  const skipEl = document.getElementById('skipLink');
-  if (skipEl) skipEl.textContent = t(lang, 'skipToMain');
+  setTextById('skipLink', t(lang, 'skipToMain'));
+  setTextById('brandTitle', t(lang, 'appName'));
+  setTextById('brandSub', t(lang, 'tagline'));
 
-  document.getElementById('brandTitle').textContent = t(lang, 'appName');
-  document.getElementById('brandSub').textContent = t(lang, 'tagline');
-
-  const langSelect = /** @type {HTMLSelectElement} */ (document.getElementById('langSelect'));
-  if (langSelect.options.length === 0) {
-    LANGUAGES.forEach(function (l) {
-      const opt = document.createElement('option');
-      opt.value = l.code;
-      opt.textContent = l.native;
-      langSelect.appendChild(opt);
-    });
+  const langSelect = /** @type {HTMLSelectElement|null} */ (document.getElementById('langSelect'));
+  if (langSelect) {
+    if (langSelect.options.length === 0) {
+      LANGUAGES.forEach(function (l) {
+        const opt = document.createElement('option');
+        opt.value = l.code;
+        opt.textContent = l.native;
+        langSelect.appendChild(opt);
+      });
+    }
+    langSelect.value = lang;
   }
-  langSelect.value = lang;
 
   renderStatusBanner(c);
 
   const nav = document.getElementById('stepNav');
-  setTrustedHtml(nav, renderNavHtml(NAV_ITEMS, state.view, lang));
+  if (nav) setTrustedHtml(nav, renderNavHtml(NAV_ITEMS, state.view, lang));
 
-  document.getElementById('counsellorFooter').textContent = t(lang, 'counsellorNote');
-  document.getElementById('privacyText').textContent = t(lang, 'privacyNote');
-  document.getElementById('loadExampleFooterBtn').textContent = t(lang, 'loadExampleBtn');
-  document.getElementById('deleteDataBtn').textContent = t(lang, 'deleteDataBtn');
+  setTextById('counsellorFooter', t(lang, 'counsellorNote'));
+  setTextById('privacyText', t(lang, 'privacyNote'));
+  setTextById('loadExampleFooterBtn', t(lang, 'loadExampleBtn'));
+  setTextById('deleteDataBtn', t(lang, 'deleteDataBtn'));
 
   applyTheme();
 }
@@ -322,8 +330,30 @@ function focusAndAnnounceHeading() {
 function prefersReducedMotion() {
   try {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  } catch (e) {
+  } catch {
     return false;
+  }
+}
+
+function applyRouteViewState(viewId) {
+  if (viewId === 'landing') {
+    state.view = 'landing';
+    return;
+  }
+  if (viewId === 'matches') {
+    state.view = 'quiz';
+    state.quizMatchesSubTab = 'matches';
+    return;
+  }
+  if (viewId === 'opportunities') {
+    state.view = 'deadlines';
+    state.opportunitiesSubTab = 'opportunities';
+    return;
+  }
+  state.view = NAV_IDS_SET.has(viewId) ? viewId : 'dashboard';
+  if (viewId === 'quiz' && state.quizMatchesSubTab !== 'matches') state.quizMatchesSubTab = 'quiz';
+  if (viewId === 'deadlines' && state.opportunitiesSubTab !== 'opportunities') {
+    state.opportunitiesSubTab = 'deadlines';
   }
 }
 
@@ -332,23 +362,7 @@ function prefersReducedMotion() {
  * @param {string} viewId Target view ID.
  */
 export function navigateTo(viewId) {
-  if (viewId === 'landing') {
-    state.view = 'landing';
-  } else if (viewId === 'matches') {
-    state.view = 'quiz';
-    state.quizMatchesSubTab = 'matches';
-  } else if (viewId === 'opportunities') {
-    state.view = 'deadlines';
-    state.opportunitiesSubTab = 'opportunities';
-  } else {
-    state.view = NAV_IDS_SET.has(viewId) ? viewId : 'dashboard';
-    if (viewId === 'quiz' && state.quizMatchesSubTab !== 'matches') {
-      state.quizMatchesSubTab = 'quiz';
-    }
-    if (viewId === 'deadlines' && state.opportunitiesSubTab !== 'opportunities') {
-      state.opportunitiesSubTab = 'deadlines';
-    }
-  }
+  applyRouteViewState(viewId);
   saveState(true, true);
   render({ focusHeading: true });
   if (typeof window.scrollTo === 'function') {
@@ -439,6 +453,87 @@ function validateChatSend(trimmed, lang, now) {
   return true;
 }
 
+function pushChatMessage(msg) {
+  if (!state.profile.chatHistory) state.profile.chatHistory = [];
+  state.profile.chatHistory.push(msg);
+  if (state.profile.chatHistory.length > MAX_CHAT_MESSAGES) {
+    state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
+  }
+}
+
+function resetChatComposer(lang) {
+  const inp = /** @type {HTMLInputElement|null} */ (document.getElementById('chatInput'));
+  if (inp) inp.value = '';
+  setTextById('chatCharCounter', t(lang, 'chatCharCount', { count: 0 }));
+
+  if (state.profile.chatHistory.length === 1) {
+    const chatBox = document.getElementById('chatBox');
+    if (chatBox) setTrustedHtml(chatBox, '');
+  }
+}
+
+function appendThinkingBubble(chatBox, lang) {
+  if (!chatBox) return null;
+  const thinkingEl = document.createElement('div');
+  thinkingEl.className = 'bubble ai chat-thinking';
+  thinkingEl.textContent = t(lang, 'chatThinking');
+  chatBox.appendChild(thinkingEl);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  return thinkingEl;
+}
+
+function finalizeAiChatReply(lang, replyText, videos, isOfflineMode) {
+  const statusBar = document.getElementById('aiStatusBar');
+  if (statusBar) {
+    setTrustedHtml(
+      statusBar,
+      renderAiStatusBarInner(lang, state.profile.chatHistory.length + 1, isOfflineMode)
+    );
+  }
+  const aiMsg = { role: 'ai', text: replyText.slice(0, MAX_CHAT_CHARS), videos: videos };
+  pushChatMessage(aiMsg);
+  appendChatMessageNode(aiMsg, lang);
+  saveState(true);
+}
+
+async function fetchAndAppendLiveReply(ai, clean, fresh, lang, priorHistory, videos) {
+  state.isChatBusy = true;
+  const sendBtn = /** @type {HTMLButtonElement|null} */ (document.getElementById('chatSendBtn'));
+  if (sendBtn) sendBtn.disabled = true;
+
+  const thinkingEl = appendThinkingBubble(document.getElementById('chatBox'), lang);
+  let replyText = '';
+  let usedOfflineFallback = false;
+  try {
+    replyText = await ai.askGeminiDefault(
+      clean,
+      state.profile,
+      fresh.matchResult,
+      fresh.roadmap,
+      fresh.deadlines,
+      lang,
+      priorHistory
+    );
+  } catch {
+    usedOfflineFallback = true;
+    const offlineAnswer = ai.generateCompanionReply(
+      clean,
+      state.profile,
+      fresh.matchResult,
+      fresh.roadmap,
+      fresh.deadlines,
+      lang,
+      priorHistory
+    );
+    replyText = t(lang, 'chatFallbackNotice') + '\n\n' + offlineAnswer;
+  }
+
+  if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl);
+  state.isChatBusy = false;
+  if (sendBtn) sendBtn.disabled = false;
+  finalizeAiChatReply(lang, replyText, videos, usedOfflineFallback);
+}
+
 async function processChatQuestion(rawQuestion, forceOffline) {
   const trimmed = (rawQuestion || '').trim();
   if (!trimmed || state.isChatBusy) return;
@@ -450,7 +545,6 @@ async function processChatQuestion(rawQuestion, forceOffline) {
   if (!validateChatSend(trimmed, lang, now)) return;
 
   const clean = trimmed.slice(0, MAX_CHAT_INPUT_CHARS);
-
   if (!forceOffline && !hasGeminiConsent()) {
     state.pendingConsentQuestion = clean;
     render({ focusHeading: false });
@@ -460,96 +554,19 @@ async function processChatQuestion(rawQuestion, forceOffline) {
   state.lastChatSendAt = now;
   const priorHistory = state.profile.chatHistory.slice(-6);
   const userMsg = { role: 'user', text: clean };
-  state.profile.chatHistory.push(userMsg);
-  if (state.profile.chatHistory.length > MAX_CHAT_MESSAGES) {
-    state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
-  }
+  pushChatMessage(userMsg);
 
-  function pushChatMessage(msg) {
-    state.profile.chatHistory.push(msg);
-    if (state.profile.chatHistory.length > MAX_CHAT_MESSAGES) {
-      state.profile.chatHistory = state.profile.chatHistory.slice(-MAX_CHAT_MESSAGES);
-    }
-  }
-
-  async function fetchAndAppendLiveReply(ai, clean, fresh, lang, priorHistory, videos) {
-    state.isChatBusy = true;
-    const sendBtn = /** @type {HTMLButtonElement|null} */ (document.getElementById('chatSendBtn'));
-    if (sendBtn) sendBtn.disabled = true;
-
-    const chatBox = document.getElementById('chatBox');
-    let thinkingEl = null;
-    if (chatBox) {
-      thinkingEl = document.createElement('div');
-      thinkingEl.className = 'bubble ai chat-thinking';
-      thinkingEl.textContent = t(lang, 'chatThinking');
-      chatBox.appendChild(thinkingEl);
-      chatBox.scrollTop = chatBox.scrollHeight;
-    }
-
-    let replyText = '';
-    let usedOfflineFallback = false;
-    try {
-      replyText = await ai.askGeminiDefault(
-        clean,
-        state.profile,
-        fresh.matchResult,
-        fresh.roadmap,
-        fresh.deadlines,
-        lang,
-        priorHistory
-      );
-    } catch (err) {
-      usedOfflineFallback = true;
-      const offlineAnswer = ai.generateCompanionReply(
-        clean,
-        state.profile,
-        fresh.matchResult,
-        fresh.roadmap,
-        fresh.deadlines,
-        lang,
-        priorHistory
-      );
-      replyText = t(lang, 'chatFallbackNotice') + '\n\n' + offlineAnswer;
-    }
-
-    if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl);
-    state.isChatBusy = false;
-    if (sendBtn) sendBtn.disabled = false;
-
-    const statusBar = document.getElementById('aiStatusBar');
-    if (statusBar)
-      setTrustedHtml(
-        statusBar,
-        renderAiStatusBarInner(lang, state.profile.chatHistory.length + 1, usedOfflineFallback)
-      );
-
-    const aiMsg = { role: 'ai', text: replyText.slice(0, MAX_CHAT_CHARS), videos: videos };
-    pushChatMessage(aiMsg);
-    appendChatMessageNode(aiMsg, lang);
-    saveState(true);
-  }
-
-  const inp = /** @type {HTMLInputElement|null} */ (document.getElementById('chatInput'));
-  if (inp) inp.value = '';
-  const counter = document.getElementById('chatCharCounter');
-  if (counter) counter.textContent = t(lang, 'chatCharCount', { count: 0 });
-
-  if (state.profile.chatHistory.length === 1) {
-    const chatBox = document.getElementById('chatBox');
-    if (chatBox) setTrustedHtml(chatBox, '');
-  }
+  resetChatComposer(lang);
   appendChatMessageNode(userMsg, lang);
 
   const ai = await loadAiModule();
   const videos = ai.getYouTubeRecommendations(clean, state.profile, fresh.matchResult, lang);
-
   if (!forceOffline) {
     await fetchAndAppendLiveReply(ai, clean, fresh, lang, priorHistory, videos);
     return;
   }
 
-  const reply = ai.generateCompanionReply(
+  const offlineReply = ai.generateCompanionReply(
     clean,
     state.profile,
     fresh.matchResult,
@@ -558,13 +575,21 @@ async function processChatQuestion(rawQuestion, forceOffline) {
     lang,
     priorHistory
   );
-  const aiMsg = { role: 'ai', text: reply.slice(0, MAX_CHAT_CHARS), videos: videos };
-  pushChatMessage(aiMsg);
-  appendChatMessageNode(aiMsg, lang);
-  const statusBar = document.getElementById('aiStatusBar');
-  if (statusBar)
-    setTrustedHtml(statusBar, renderAiStatusBarInner(lang, state.profile.chatHistory.length, true));
-  saveState(true);
+  finalizeAiChatReply(lang, offlineReply, videos, true);
+}
+
+function renderWeeklyPlanCard(computedView) {
+  const card = document.getElementById('weeklyPlanCard');
+  if (!card) return;
+  setTrustedHtml(
+    card,
+    renderWeeklyPlanCardInner(
+      state.profile,
+      computedView || getComputed('dashboard'),
+      state.isPlanBusy,
+      state.showCompletedWeekly
+    )
+  );
 }
 
 async function regenerateWeeklyPlan() {
@@ -585,6 +610,7 @@ async function regenerateWeeklyPlan() {
       throw new Error('Consent not granted');
     }
   } catch (err) {
+    console.warn('Live weekly plan unavailable; using offline plan:', err && err.message ? err.message : err);
     state.weeklyVariant = (state.weeklyVariant + 1) % 2;
     state.profile.weeklyPlanItems = null;
     state.profile.weeklyPlanSource = 'offline';
@@ -593,14 +619,111 @@ async function regenerateWeeklyPlan() {
 
   state.isPlanBusy = false;
   saveState(true, true);
-  const refreshed = getComputed('dashboard');
-  const card = document.getElementById('weeklyPlanCard');
-  if (card)
-    setTrustedHtml(
-      card,
-      renderWeeklyPlanCardInner(state.profile, refreshed, state.isPlanBusy, state.showCompletedWeekly)
-    );
+  renderWeeklyPlanCard(getComputed('dashboard'));
 }
+
+function renderSelfTestView(mainEl, options) {
+  if (document.body) document.body.classList.remove('is-landing');
+  import('../tests/self-tests.js')
+    .then(async function (mod) {
+      setTrustedHtml(mainEl, await mod.runSelfTests());
+      if (options && options.focusHeading) focusAndAnnounceHeading();
+    })
+    .catch(function (err) {
+      setTrustedHtml(
+        mainEl,
+        '<div class="card"><pre class="test-fail">' +
+          escapeHtml(err && err.stack ? err.stack : String(err)) +
+          '</pre></div>'
+      );
+    });
+}
+
+function buildChatViewInitData(c) {
+  if (!aiModuleCache) return { starters: [], initialReply: '', initialVideos: [] };
+  return {
+    starters: aiModuleCache.getStarterQuestions(c.lang),
+    initialReply: aiModuleCache.generateCompanionReply(
+      'overview',
+      state.profile,
+      c.matchResult,
+      c.roadmap,
+      c.deadlines,
+      c.lang,
+      []
+    ),
+    initialVideos: aiModuleCache.getYouTubeRecommendations('overview', state.profile, c.matchResult, c.lang)
+  };
+}
+
+function renderChatView(mainEl, c) {
+  setTrustedHtml(
+    mainEl,
+    renderChatHtml(
+      state.profile,
+      c,
+      state.pendingConsentQuestion,
+      state.chatAlert,
+      LANG_NATIVE_MAP,
+      buildChatViewInitData(c)
+    )
+  );
+  const chatBox = document.getElementById('chatBox');
+  if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+  if (!aiModuleCache) {
+    loadAiModule()
+      .then(function () {
+        if (state.view === 'chat') render({ focusHeading: false });
+      })
+      .catch(function (err) {
+        console.warn('AI companion module preload failed:', err && err.message ? err.message : err);
+      });
+  }
+}
+
+const VIEW_RENDERERS = {
+  landing: function (mainEl, c) {
+    setTrustedHtml(mainEl, renderLandingHtml(c.lang));
+  },
+  profile: function (mainEl, c) {
+    setTrustedHtml(mainEl, renderProfileHtml(state.profile, c));
+  },
+  quiz: function (mainEl, c) {
+    setTrustedHtml(
+      mainEl,
+      state.quizMatchesSubTab === 'matches'
+        ? renderMatchesHtml(state.profile, c)
+        : renderQuizHtml(state.profile, c, state.quizIndex, state.quizShowAll)
+    );
+  },
+  matches: function (mainEl, c) {
+    setTrustedHtml(mainEl, renderMatchesHtml(state.profile, c));
+  },
+  roadmap: function (mainEl, c) {
+    setTrustedHtml(mainEl, renderRoadmapHtml(state.profile, c, state.showCompletedRoadmap));
+  },
+  deadlines: function (mainEl, c) {
+    setTrustedHtml(
+      mainEl,
+      state.opportunitiesSubTab === 'opportunities'
+        ? renderOpportunitiesHtml(c)
+        : renderDeadlinesHtml(state.profile, c, state.deadlineFilter)
+    );
+  },
+  opportunities: function (mainEl, c) {
+    setTrustedHtml(mainEl, renderOpportunitiesHtml(c));
+  },
+  chat: renderChatView,
+  parent: function (mainEl, c) {
+    setTrustedHtml(mainEl, renderParentHtml(state.profile, c));
+  },
+  dashboard: function (mainEl, c) {
+    setTrustedHtml(
+      mainEl,
+      renderDashboardHtml(state.profile, c, state.isPlanBusy, state.showCompletedWeekly)
+    );
+  }
+};
 
 function render(options) {
   const c = getComputed();
@@ -611,109 +734,9 @@ function render(options) {
 
   const mainEl = document.getElementById('mainContent');
   if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('test') === '1') {
-    if (document.body) document.body.classList.remove('is-landing');
-    import('../tests/self-tests.js')
-      .then(async function (mod) {
-        setTrustedHtml(mainEl, await mod.runSelfTests());
-        if (options && options.focusHeading) focusAndAnnounceHeading();
-      })
-      .catch(function (err) {
-        setTrustedHtml(
-          mainEl,
-          '<div class="card"><pre class="test-fail">' +
-            escapeHtml(err && err.stack ? err.stack : String(err)) +
-            '</pre></div>'
-        );
-      });
+    renderSelfTestView(mainEl, options);
     return;
   }
-
-  function renderChatView(mainEl, c) {
-    const initChatData = aiModuleCache
-      ? {
-          starters: aiModuleCache.getStarterQuestions(c.lang),
-          initialReply: aiModuleCache.generateCompanionReply(
-            'overview',
-            state.profile,
-            c.matchResult,
-            c.roadmap,
-            c.deadlines,
-            c.lang,
-            []
-          ),
-          initialVideos: aiModuleCache.getYouTubeRecommendations(
-            'overview',
-            state.profile,
-            c.matchResult,
-            c.lang
-          )
-        }
-      : { starters: [], initialReply: '', initialVideos: [] };
-    setTrustedHtml(
-      mainEl,
-      renderChatHtml(
-        state.profile,
-        c,
-        state.pendingConsentQuestion,
-        state.chatAlert,
-        LANG_NATIVE_MAP,
-        initChatData
-      )
-    );
-    const chatBox = document.getElementById('chatBox');
-    if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
-    if (!aiModuleCache) {
-      loadAiModule()
-        .then(function () {
-          if (state.view === 'chat') render({ focusHeading: false });
-        })
-        .catch(function () {});
-    }
-  }
-
-  const VIEW_RENDERERS = {
-    landing: function (mainEl, c) {
-      setTrustedHtml(mainEl, renderLandingHtml(c.lang));
-    },
-    profile: function (mainEl, c) {
-      setTrustedHtml(mainEl, renderProfileHtml(state.profile, c));
-    },
-    quiz: function (mainEl, c) {
-      setTrustedHtml(
-        mainEl,
-        state.quizMatchesSubTab === 'matches'
-          ? renderMatchesHtml(state.profile, c)
-          : renderQuizHtml(state.profile, c, state.quizIndex, state.quizShowAll)
-      );
-    },
-    matches: function (mainEl, c) {
-      setTrustedHtml(mainEl, renderMatchesHtml(state.profile, c));
-    },
-    roadmap: function (mainEl, c) {
-      setTrustedHtml(mainEl, renderRoadmapHtml(state.profile, c, state.showCompletedRoadmap));
-    },
-    deadlines: function (mainEl, c) {
-      setTrustedHtml(
-        mainEl,
-        state.opportunitiesSubTab === 'opportunities'
-          ? renderOpportunitiesHtml(c)
-          : renderDeadlinesHtml(state.profile, c, state.deadlineFilter)
-      );
-    },
-    opportunities: function (mainEl, c) {
-      setTrustedHtml(mainEl, renderOpportunitiesHtml(c));
-    },
-    chat: renderChatView,
-    parent: function (mainEl, c) {
-      setTrustedHtml(mainEl, renderParentHtml(state.profile, c));
-    },
-    dashboard: function (mainEl, c) {
-      setTrustedHtml(
-        mainEl,
-        renderDashboardHtml(state.profile, c, state.isPlanBusy, state.showCompletedWeekly)
-      );
-    }
-  };
 
   const renderer = VIEW_RENDERERS[state.view] || VIEW_RENDERERS.dashboard;
   renderer(mainEl, c);
@@ -742,6 +765,17 @@ function updateQuizNodesInPlace() {
   if (traitsArea) setTrustedHtml(traitsArea, renderQuizTraitBarsHtml(quiz, lang));
 }
 
+function refreshLiveSandbox(updated) {
+  const area = document.getElementById('livePreviewArea');
+  if (area) {
+    setTrustedHtml(area, renderLivePreviewHtml(updated));
+    area.classList.remove('live-pulse');
+    void area.offsetWidth;
+    area.classList.add('live-pulse');
+  }
+  renderWeeklyPlanCard(updated);
+}
+
 function handleLiveSandboxSlider(slider) {
   const isMaths = slider.id === 'liveMathsSlider';
   const wasExample = state.profile.isExample;
@@ -760,19 +794,7 @@ function handleLiveSandboxSlider(slider) {
   }
   saveState(true, false);
   const updated = getComputed('dashboard');
-  const area = document.getElementById('livePreviewArea');
-  if (area) {
-    setTrustedHtml(area, renderLivePreviewHtml(updated));
-    area.classList.remove('live-pulse');
-    void area.offsetWidth;
-    area.classList.add('live-pulse');
-  }
-  const wpCard = document.getElementById('weeklyPlanCard');
-  if (wpCard)
-    setTrustedHtml(
-      wpCard,
-      renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly)
-    );
+  refreshLiveSandbox(updated);
   if (wasExample) renderStatusBanner(updated);
 }
 
@@ -829,17 +851,7 @@ const ACTION_HANDLERS = {
   },
   toggleCompletedWeekly: function () {
     state.showCompletedWeekly = !state.showCompletedWeekly;
-    const wpCard = document.getElementById('weeklyPlanCard');
-    if (wpCard)
-      setTrustedHtml(
-        wpCard,
-        renderWeeklyPlanCardInner(
-          state.profile,
-          getComputed('dashboard'),
-          state.isPlanBusy,
-          state.showCompletedWeekly
-        )
-      );
+    renderWeeklyPlanCard(getComputed('dashboard'));
   },
   toggleCompletedRoadmap: function () {
     state.showCompletedRoadmap = !state.showCompletedRoadmap;
@@ -855,6 +867,17 @@ function handleActionClick(target) {
   return true;
 }
 
+function updateSegmentedChoice(main, attr, profileField, activeBtn) {
+  markCustomEdited();
+  state.profile[profileField] = activeBtn.getAttribute(attr);
+  saveState(true, false);
+  main.querySelectorAll('[' + attr + ']').forEach(function (b) {
+    const sel = b === activeBtn;
+    b.classList.toggle('active', sel);
+    b.setAttribute('aria-pressed', String(sel));
+  });
+}
+
 function handleProfileControlClick(main, target) {
   const clearBtn = target.closest('[data-clear-mark]');
   if (clearBtn) {
@@ -864,34 +887,16 @@ function handleProfileControlClick(main, target) {
     saveState(true, false);
     const numInp = /** @type {HTMLInputElement|null} */ (document.getElementById('num_' + id));
     if (numInp) numInp.value = '';
-    const rngInp = /** @type {HTMLInputElement|null} */ (
-      main.querySelector('[data-range-mark="' + id + '"]')
-    );
-    if (rngInp) rngInp.value = String(DEFAULT_SLIDER_MARK);
     return true;
   }
   const budgetBtn = target.closest('[data-budget]');
   if (budgetBtn) {
-    markCustomEdited();
-    state.profile.budget = budgetBtn.getAttribute('data-budget');
-    saveState(true, false);
-    main.querySelectorAll('[data-budget]').forEach(function (b) {
-      const sel = b === budgetBtn;
-      b.classList.toggle('active', sel);
-      b.setAttribute('aria-pressed', String(sel));
-    });
+    updateSegmentedChoice(main, 'data-budget', 'budget', budgetBtn);
     return true;
   }
   const awayBtn = target.closest('[data-away]');
   if (awayBtn) {
-    markCustomEdited();
-    state.profile.awayFromHome = awayBtn.getAttribute('data-away');
-    saveState(true, false);
-    main.querySelectorAll('[data-away]').forEach(function (b) {
-      const sel = b === awayBtn;
-      b.classList.toggle('active', sel);
-      b.setAttribute('aria-pressed', String(sel));
-    });
+    updateSegmentedChoice(main, 'data-away', 'awayFromHome', awayBtn);
     return true;
   }
   return false;
@@ -947,6 +952,14 @@ function handleQuizAndMatchClick(target) {
   return false;
 }
 
+function handleConsentDecision(allowLive) {
+  if (allowLive) setGeminiConsent(true);
+  const pending = state.pendingConsentQuestion;
+  state.pendingConsentQuestion = null;
+  render({ focusHeading: false });
+  if (pending) processChatQuestion(pending, !allowLive);
+}
+
 function handleChatAndMiscClick(target) {
   const dlFilterBtn = target.closest('[data-dl-filter]');
   if (dlFilterBtn) {
@@ -960,18 +973,11 @@ function handleChatAndMiscClick(target) {
     return;
   }
   if (target.closest('#consentAllowBtn')) {
-    setGeminiConsent(true);
-    const pending = state.pendingConsentQuestion;
-    state.pendingConsentQuestion = null;
-    render({ focusHeading: false });
-    if (pending) processChatQuestion(pending, false);
+    handleConsentDecision(true);
     return;
   }
   if (target.closest('#consentCancelBtn')) {
-    const pending = state.pendingConsentQuestion;
-    state.pendingConsentQuestion = null;
-    render({ focusHeading: false });
-    if (pending) processChatQuestion(pending, true);
+    handleConsentDecision(false);
     return;
   }
   if (target.closest('#clearChatBtn')) {
@@ -986,7 +992,7 @@ function handleChatAndMiscClick(target) {
   if (target.closest('#printSummaryBtn')) window.print();
 }
 
-function handleMarkNumberInput(main, target) {
+function handleMarkNumberInput(target) {
   const id = target.getAttribute('data-num-mark');
   const raw = target.value.trim();
   const wasExample = state.profile.isExample;
@@ -994,26 +1000,21 @@ function handleMarkNumberInput(main, target) {
   if (raw === '') {
     state.profile.marks[id] = '';
   } else {
-    const clamped = Math.max(0, Math.min(100, Number(raw)));
-    state.profile.marks[id] = Number.isNaN(clamped) ? '' : Math.round(clamped);
-    const slider = /** @type {HTMLInputElement|null} */ (
-      main.querySelector('[data-range-mark="' + id + '"]')
-    );
-    if (slider && state.profile.marks[id] !== '') slider.value = String(state.profile.marks[id]);
+    const parsed = Number(raw);
+    state.profile.marks[id] = Number.isFinite(parsed) ? Math.max(0, Math.min(100, Math.round(parsed))) : '';
   }
   saveState(true, false);
   if (wasExample) renderStatusBanner(getComputed('profile'));
 }
 
-function handleMainInput(main, target) {
+function handleMainInput(target) {
   if (target.id === 'liveMathsSlider' || target.id === 'liveSciSlider') {
     handleLiveSandboxSlider(target);
     return;
   }
   if (target.id === 'chatInput') {
-    const cntEl = document.getElementById('chatCharCounter');
     const len = target.value.length;
-    if (cntEl) cntEl.textContent = t(state.profile.language, 'chatCharCount', { count: len });
+    setTextById('chatCharCounter', t(state.profile.language, 'chatCharCount', { count: len }));
     if (state.chatAlert && len <= MAX_CHAT_INPUT_CHARS) showChatAlert('');
     return;
   }
@@ -1023,20 +1024,17 @@ function handleMainInput(main, target) {
     saveState(true, false);
     return;
   }
-  if (target.hasAttribute('data-range-mark')) {
-    const id = target.getAttribute('data-range-mark');
-    const numInput = /** @type {HTMLInputElement|null} */ (document.getElementById('num_' + id));
-    if (numInput) numInput.value = target.value;
-    const wasExample = state.profile.isExample;
-    markCustomEdited();
-    state.profile.marks[id] = Number(target.value);
-    saveState(true, false);
-    if (wasExample) renderStatusBanner(getComputed('profile'));
-    return;
-  }
   if (target.hasAttribute('data-num-mark')) {
-    handleMarkNumberInput(main, target);
+    handleMarkNumberInput(target);
   }
+}
+
+function toggleStepDoneMap(target, attrName, mapKey) {
+  const key = target.getAttribute(attrName);
+  if (!state.profile[mapKey]) state.profile[mapKey] = {};
+  if (/** @type {HTMLInputElement} */ (target).checked) state.profile[mapKey][key] = true;
+  else delete state.profile[mapKey][key];
+  saveState(true, false);
 }
 
 function handleMainChange(target) {
@@ -1044,20 +1042,7 @@ function handleMainChange(target) {
     markCustomEdited();
     state.profile.quizAnswers.q12 = target.value;
     saveState(true, false);
-    const updated = getComputed('dashboard');
-    const area = document.getElementById('livePreviewArea');
-    if (area) {
-      setTrustedHtml(area, renderLivePreviewHtml(updated));
-      area.classList.remove('live-pulse');
-      void area.offsetWidth;
-      area.classList.add('live-pulse');
-    }
-    const wpCard = document.getElementById('weeklyPlanCard');
-    if (wpCard)
-      setTrustedHtml(
-        wpCard,
-        renderWeeklyPlanCardInner(state.profile, updated, state.isPlanBusy, state.showCompletedWeekly)
-      );
+    refreshLiveSandbox(getComputed('dashboard'));
     return;
   }
   if (target.id === 'profState' || target.id === 'profBoard') {
@@ -1072,31 +1057,13 @@ function handleMainChange(target) {
     return;
   }
   if (target.hasAttribute('data-rm-step')) {
-    const key = target.getAttribute('data-rm-step');
-    if (!state.profile.roadmapDone) state.profile.roadmapDone = {};
-    if (/** @type {HTMLInputElement} */ (target).checked) state.profile.roadmapDone[key] = true;
-    else delete state.profile.roadmapDone[key];
-    saveState(true, false);
+    toggleStepDoneMap(target, 'data-rm-step', 'roadmapDone');
     render({ focusHeading: false });
     return;
   }
   if (target.hasAttribute('data-wp-step')) {
-    const key = target.getAttribute('data-wp-step');
-    if (!state.profile.weeklyPlanDone) state.profile.weeklyPlanDone = {};
-    if (/** @type {HTMLInputElement} */ (target).checked) state.profile.weeklyPlanDone[key] = true;
-    else delete state.profile.weeklyPlanDone[key];
-    saveState(true, false);
-    const wpCard = document.getElementById('weeklyPlanCard');
-    if (wpCard)
-      setTrustedHtml(
-        wpCard,
-        renderWeeklyPlanCardInner(
-          state.profile,
-          getComputed('dashboard'),
-          state.isPlanBusy,
-          state.showCompletedWeekly
-        )
-      );
+    toggleStepDoneMap(target, 'data-wp-step', 'weeklyPlanDone');
+    renderWeeklyPlanCard(getComputed('dashboard'));
   }
 }
 
@@ -1115,45 +1082,51 @@ function handleQuizRadioKeydown(e) {
   nextRadio.focus();
   selectQuizOption(nextRadio, false);
 }
+
+function handleNavigationClick(target) {
+  const goBtn = target.closest('[data-go]');
+  if (goBtn) {
+    const goTarget = goBtn.getAttribute('data-go');
+    if (goTarget === 'quiz') state.quizMatchesSubTab = 'quiz';
+    if (goTarget === 'deadlines') state.opportunitiesSubTab = 'deadlines';
+    navigateTo(goTarget);
+    return true;
+  }
+  const qmTab = target.closest('[data-qm-tab]');
+  if (qmTab) {
+    state.quizMatchesSubTab = qmTab.getAttribute('data-qm-tab') === 'matches' ? 'matches' : 'quiz';
+    render({ focusHeading: false });
+    return true;
+  }
+  const doTab = target.closest('[data-do-tab]');
+  if (doTab) {
+    state.opportunitiesSubTab =
+      doTab.getAttribute('data-do-tab') === 'opportunities' ? 'opportunities' : 'deadlines';
+    render({ focusHeading: false });
+    return true;
+  }
+  return false;
+}
+
+function handleMainClick(main, target) {
+  if (handleNavigationClick(target)) return;
+  if (handleActionClick(target)) return;
+  if (handleProfileControlClick(main, target)) return;
+  if (handleQuizAndMatchClick(target)) return;
+  handleChatAndMiscClick(target);
+}
+
 function bindDelegatedEvents() {
   const main = document.getElementById('mainContent');
+  if (!main) return;
 
   main.addEventListener('click', function (e) {
     const target = /** @type {Element|null} */ (e.target);
-    if (!target) return;
-
-    const goBtn = target.closest('[data-go]');
-    if (goBtn) {
-      const goTarget = goBtn.getAttribute('data-go');
-      if (goTarget === 'quiz') state.quizMatchesSubTab = 'quiz';
-      if (goTarget === 'deadlines') state.opportunitiesSubTab = 'deadlines';
-      navigateTo(goTarget);
-      return;
-    }
-
-    const qmTab = target.closest('[data-qm-tab]');
-    if (qmTab) {
-      state.quizMatchesSubTab = qmTab.getAttribute('data-qm-tab') === 'matches' ? 'matches' : 'quiz';
-      render({ focusHeading: false });
-      return;
-    }
-
-    const doTab = target.closest('[data-do-tab]');
-    if (doTab) {
-      state.opportunitiesSubTab =
-        doTab.getAttribute('data-do-tab') === 'opportunities' ? 'opportunities' : 'deadlines';
-      render({ focusHeading: false });
-      return;
-    }
-
-    if (handleActionClick(target)) return;
-    if (handleProfileControlClick(main, target)) return;
-    if (handleQuizAndMatchClick(target)) return;
-    handleChatAndMiscClick(target);
+    if (target) handleMainClick(main, target);
   });
 
   main.addEventListener('input', function (e) {
-    handleMainInput(main, /** @type {HTMLInputElement} */ (e.target));
+    handleMainInput(/** @type {HTMLInputElement} */ (e.target));
   });
 
   main.addEventListener('change', function (e) {
@@ -1171,6 +1144,57 @@ function bindDelegatedEvents() {
   });
 }
 
+function onById(id, eventName, handler) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(eventName, handler);
+}
+
+function bindAppListenersOnce() {
+  const docRoot = typeof document !== 'undefined' ? document.documentElement : null;
+  if (docRoot && docRoot.dataset.cosInit === '1') return;
+  if (docRoot) docRoot.dataset.cosInit = '1';
+
+  onById('stepNav', 'click', function (e) {
+    const target = /** @type {Element|null} */ (e.target);
+    const btn = target && target.closest('[data-nav]');
+    if (btn) navigateTo(btn.getAttribute('data-nav'));
+  });
+
+  onById('brandHomeBtn', 'click', function () {
+    navigateTo('landing');
+  });
+
+  onById('langSelect', 'change', function (e) {
+    const sel = /** @type {HTMLSelectElement|null} */ (e.target);
+    if (sel) setLanguage(sel.value);
+  });
+
+  onById('themeToggleBtn', 'click', function () {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    saveState(true, true);
+    applyTheme();
+  });
+
+  onById('loadExampleFooterBtn', 'click', loadExampleProfile);
+  onById('deleteDataBtn', 'click', deleteMyData);
+
+  window.addEventListener('pagehide', function () {
+    if (hasPendingSave) flushSave();
+  });
+
+  bindDelegatedEvents();
+
+  if (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    typeof window !== 'undefined' &&
+    window.location &&
+    window.location.protocol !== 'file:'
+  ) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+}
+
 /**
  * Bootstraps CareerOS: loads persisted state, lazy-loads active language pack, binds listeners, and renders initial view.
  * @returns {Promise<void>} Completion promise once initial UI renders.
@@ -1182,47 +1206,8 @@ export async function init() {
   state.profile = loaded.profile;
 
   await loadLanguagePack(state.profile.language || 'en');
-
-  document.getElementById('stepNav').addEventListener('click', function (e) {
-    const target = /** @type {Element|null} */ (e.target);
-    const btn = target && target.closest('[data-nav]');
-    if (btn) navigateTo(btn.getAttribute('data-nav'));
-  });
-
-  document.getElementById('brandHomeBtn').addEventListener('click', function () {
-    navigateTo('landing');
-  });
-
-  document.getElementById('langSelect').addEventListener('change', function (e) {
-    const sel = /** @type {HTMLSelectElement|null} */ (e.target);
-    if (sel) setLanguage(sel.value);
-  });
-
-  document.getElementById('themeToggleBtn').addEventListener('click', function () {
-    state.theme = state.theme === 'dark' ? 'light' : 'dark';
-    saveState(true, true);
-    applyTheme();
-  });
-
-  document.getElementById('loadExampleFooterBtn').addEventListener('click', loadExampleProfile);
-  document.getElementById('deleteDataBtn').addEventListener('click', deleteMyData);
-
-  window.addEventListener('pagehide', function () {
-    if (hasPendingSave) flushSave();
-  });
-
-  bindDelegatedEvents();
+  bindAppListenersOnce();
   render({ focusHeading: false });
-
-  if (
-    typeof navigator !== 'undefined' &&
-    'serviceWorker' in navigator &&
-    typeof window !== 'undefined' &&
-    window.location &&
-    window.location.protocol !== 'file:'
-  ) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
-  }
 }
 
 if (typeof document !== 'undefined' && !document.getElementById('results')) {
