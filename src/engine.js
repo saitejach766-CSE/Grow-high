@@ -243,34 +243,10 @@ const CONFLICT_CHECKERS = {
       if (m.science !== null && m.science < 60) weak.push('Science ' + m.science);
       return {
         flag: msg(
-          'Interest-marks gap: You show ' +
-            tPct.technology +
-            '% Technology / ' +
-            tPct.science +
-            '% Science curiosity, but ' +
-            weak.join(' & ') +
-            ' is below 60.',
-          'रुचि और अंकों में अंतर: तकनीक (' +
-            tPct.technology +
-            '%) / विज्ञान (' +
-            tPct.science +
-            '%) में रुचि है, पर ' +
-            weak.join(' और ') +
-            ' 60 से कम है।',
-          'ఆసక్తి-మార్కుల తేడా: టెక్నాలజీ (' +
-            tPct.technology +
-            '%) / సైన్స్ (' +
-            tPct.science +
-            '%) ఆసక్తి ఉన్నా, ' +
-            weak.join(' & ') +
-            ' 60 కంటే తక్కువగా ఉంది.',
-          'ஆர்வம்-மதிப்பெண் இடைவெளி: தொழில்நுட்பம் (' +
-            tPct.technology +
-            '%) / அறிவியல் (' +
-            tPct.science +
-            '%) ஆர்வம் இருந்தாலும் ' +
-            weak.join(' & ') +
-            ' 60க்கு கீழ் உள்ளது.'
+          `Interest-marks gap: You show ${tPct.technology}% Technology / ${tPct.science}% Science curiosity, but ${weak.join(' & ')} is below 60.`,
+          `रुचि और अंकों में अंतर: तकनीक (${tPct.technology}%) / विज्ञान (${tPct.science}%) में रुचि है, पर ${weak.join(' और ')} 60 से कम है।`,
+          `ఆసక్తి-మార్కుల తేడా: టెక్నాలజీ (${tPct.technology}%) / సైన్స్ (${tPct.science}%) ఆసక్తి ఉన్నా, ${weak.join(' & ')} 60 కంటే తక్కువగా ఉంది.`,
+          `ஆர்வம்-மதிப்பெண் இடைவெளி: தொழில்நுட்பம் (${tPct.technology}%) / அறிவியல் (${tPct.science}%) ஆர்வம் இருந்தாலும் ${weak.join(' & ')} 60க்கு கீழ் உள்ளது.`
         ),
         action: msg(
           'Spend 4 weeks fixing Class 9–10 algebra, trigonometry & motion numericals before locking PCM — or pick Polytechnic / Commerce+IT to build tech skills without Physics-heavy stress.',
@@ -302,19 +278,10 @@ const CONFLICT_CHECKERS = {
     if ((m.science !== null && m.science < 62) || (m.maths !== null && m.maths < 50)) {
       return {
         flag: msg(
-          'Foundation gap for NEET/PCB: Science is ' +
-            (m.science ?? 'not set') +
-            (m.maths !== null && m.maths < 50
-              ? ' and Maths is ' + m.maths + ' (needed for Physics/Chemistry numericals)'
-              : '') +
-            '.',
-          'PCB/NEET के लिए नींव में कमी: विज्ञान अंक ' +
-            (m.science ?? 'खाली') +
-            ' हैं; फिजिक्स-केमिस्ट्री में भी न्यूमेरिकल्स आते हैं।',
-          'PCB/NEET పునాది లోపం: సైన్స్ మార్కులు ' + (m.science ?? 'లేవు') + '; ఫిజిక్స్/కెమిస్ట్రీ లెక్కలకు బేసిక్స్ అవసరం.',
-          'PCB/NEET அடிப்படை இடைவெளி: அறிவியல் மதிப்பெண் ' +
-            (m.science ?? 'இல்லை') +
-            '; இயற்பியல் கணக்குகளுக்கு அடிப்படை தேவை.'
+          `Foundation gap for NEET/PCB: Science is ${m.science ?? 'not set'}${m.maths !== null && m.maths < 50 ? ` and Maths is ${m.maths} (needed for Physics/Chemistry numericals)` : ''}.`,
+          `PCB/NEET के लिए नींव में कमी: विज्ञान अंक ${m.science ?? 'खाली'} हैं; फिजिक्स-केमिस्ट्री में भी न्यूमेरिकल्स आते हैं।`,
+          `PCB/NEET పునాది లోపం: సైన్స్ మార్కులు ${m.science ?? 'లేవు'}; ఫిజిక్స్/కెమిస్ట్రీ లెక్కలకు బేసిక్స్ అవసరం.`,
+          `PCB/NEET அடிப்படை இடைவெளி: அறிவியல் மதிப்பெண் ${m.science ?? 'இல்லை'}; இயற்பியல் கணக்குகளுக்கு அடிப்படை தேவை.`
         ),
         action: msg(
           'Review Class 10 Chemistry equations & Bio diagrams for 3 weeks; keep Allied Health, B.Pharm, or B.Sc Agriculture as equal-priority goals alongside MBBS.',
@@ -346,14 +313,10 @@ const CONFLICT_CHECKERS = {
     if (m.maths !== null && m.maths < 55 && tPct.business >= 50) {
       return {
         flag: msg(
-          'Business interest vs Maths gap: Strong Business interest (' +
-            tPct.business +
-            '%), while Maths is ' +
-            m.maths +
-            '.',
-          'व्यापार में रुचि (' + tPct.business + '%) मजबूत है, लेकिन गणित के अंक ' + m.maths + ' हैं।',
-          'బిజినెస్ ఆసక్తి (' + tPct.business + '%) ఎక్కువ, కానీ గణితం మార్కులు ' + m.maths + '.',
-          'வணிக ஆர்வம் (' + tPct.business + '%) அதிகம், ஆனால் கணித மதிப்பெண் ' + m.maths + '.'
+          `Business interest vs Maths gap: Strong Business interest (${tPct.business}%), while Maths is ${m.maths}.`,
+          `व्यापार में रुचि (${tPct.business}%) मजबूत है, लेकिन गणित के अंक ${m.maths} हैं।`,
+          `బిజినెస్ ఆసక్తి (${tPct.business}%) ఎక్కువ, కానీ గణితం మార్కులు ${m.maths}.`,
+          `வணிக ஆர்வம் (${tPct.business}%) அதிகம், ஆனால் கணித மதிப்பெண் ${m.maths}.`
         ),
         action: msg(
           'You can still thrive in Commerce — practice ratios, percentages & profit-loss daily, and pair Accountancy with Applied Maths or Informatics Practices.',
@@ -369,12 +332,10 @@ const CONFLICT_CHECKERS = {
     if (m.english !== null && m.english < 55 && (tPct.creative >= 50 || tPct.business >= 40)) {
       return {
         flag: msg(
-          'Reading/writing load: Law (CLAT) and Psychology/CUET require fast English reading, while your English is ' +
-            m.english +
-            '.',
-          'पढ़ने-लिखने की तैयारी: CLAT और मनोविज्ञान में तेज़ अंग्रेज़ी रीडिंग चाहिए, जबकि अंग्रेज़ी अंक ' + m.english + ' हैं।',
-          'రీడింగ్ లోడ్: CLAT, సైకాలజీకి వేగవంతమైన ఇంగ్లీష్ రీడింగ్ అవసరం; ప్రస్తుత ఇంగ్లీష్ ' + m.english + '.',
-          'வாசிப்புத் திறன்: CLAT, உளவியலுக்கு வேகமான ஆங்கில வாசிப்பு தேவை; உங்கள் ஆங்கிலம் ' + m.english + '.'
+          `Reading/writing load: Law (CLAT) and Psychology/CUET require fast English reading, while your English is ${m.english}.`,
+          `पढ़ने-लिखने की तैयारी: CLAT और मनोविज्ञान में तेज़ अंग्रेज़ी रीडिंग चाहिए, जबकि अंग्रेज़ी अंक ${m.english} हैं।`,
+          `రీడింగ్ లోడ్: CLAT, సైకాలజీకి వేగవంతమైన ఇంగ్లీష్ రీడింగ్ అవసరం; ప్రస్తుత ఇంగ్లీష్ ${m.english}.`,
+          `வாசிப்புத் திறன்: CLAT, உளவியலுக்கு வேகமான ஆங்கில வாசிப்பு தேவை; உங்கள் ஆங்கிலம் ${m.english}.`
         ),
         action: msg(
           'Read one short news editorial or story daily for 15 minutes and summarise 3 key points in your own words.',
@@ -387,16 +348,10 @@ const CONFLICT_CHECKERS = {
     if (tPct.science >= 65 && m.maths !== null && m.maths >= 75) {
       return {
         flag: msg(
-          'Keeping doors open: You have strong Maths (' +
-            m.maths +
-            ') — dropping Maths completely limits Economics/Design options.',
-          'विकल्प खुले रखें: आपके गणित अंक (' +
-            m.maths +
-            ') अच्छे हैं — गणित पूरी तरह छोड़ने से इकोनॉमिक्स/डिज़ाइन के कुछ रास्ते बंद होंगे।',
-          'అవకాశాలు కాపాడుకోండి: మీ గణితం (' + m.maths + ') బాగుంది — గణితం పూర్తిగా వదిలితే ఎకనామిక్స్/డిజైన్ దారులు తగ్గుతాయి.',
-          'வாய்ப்புகளைத் திறந்து வையுங்கள்: உங்கள் கணிதம் (' +
-            m.maths +
-            ') நன்றாக உள்ளது — கணிதத்தை விட்டால் பொருளியல் வாய்ப்புகள் குறையும்.'
+          `Keeping doors open: You have strong Maths (${m.maths}) — dropping Maths completely limits Economics/Design options.`,
+          `विकल्प खुले रखें: आपके गणित अंक (${m.maths}) अच्छे हैं — गणित पूरी तरह छोड़ने से इकोनॉमिक्स/डिज़ाइन के कुछ रास्ते बंद होंगे।`,
+          `అవకాశాలు కాపాడుకోండి: మీ గణితం (${m.maths}) బాగుంది — గణితం పూర్తిగా వదిలితే ఎకనామిక్స్/డిజైన్ దారులు తగ్గుతాయి.`,
+          `வாய்ப்புகளைத் திறந்து வையுங்கள்: உங்கள் கணிதம் (${m.maths}) நன்றாக உள்ளது — கணிதத்தை விட்டால் பொருளியல் வாய்ப்புகள் குறையும்.`
         ),
         action: msg(
           'Choose Humanities WITH Economics & Applied/Core Maths so you qualify for top Economics (Hons), Law, and UX/Product Design.',
