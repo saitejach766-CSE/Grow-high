@@ -214,13 +214,24 @@ const ROADMAP_VIEWS = new Set(['dashboard', 'roadmap', 'chat', 'parent']);
 const DEADLINE_VIEWS = new Set(['dashboard', 'deadlines', 'chat']);
 const OPPORTUNITY_VIEWS = new Set(['deadlines', 'opportunities']);
 
+function buildDashboardExtras(p, matchResult, roadmap, deadlines, lang, totalRoadmapSteps) {
+  return {
+    weeklyPlan: getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant),
+    nextSteps: getNextSteps(p, matchResult, lang),
+    doneRoadmapSteps: Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone))
+  };
+}
+
 function buildComputedValue(p, view, matchResult, activeStreamId, lang) {
   const roadmap = ROADMAP_VIEWS.has(view) ? getRoadmap(p, activeStreamId, lang) : null;
   const deadlines = DEADLINE_VIEWS.has(view) ? getDeadlines(p, activeStreamId, lang) : null;
   const opportunities = OPPORTUNITY_VIEWS.has(view) ? getOpportunities(p, activeStreamId, lang) : null;
   const hasData = Boolean(matchResult.hasEnoughData);
-  const isDashReady = view === 'dashboard' && hasData;
   const totalRoadmapSteps = roadmap ? roadmap.totalSteps : 0;
+  const dash =
+    view === 'dashboard' && hasData
+      ? buildDashboardExtras(p, matchResult, roadmap, deadlines, lang, totalRoadmapSteps)
+      : { weeklyPlan: null, nextSteps: null, doneRoadmapSteps: 0 };
 
   return {
     lang: lang,
@@ -229,13 +240,11 @@ function buildComputedValue(p, view, matchResult, activeStreamId, lang) {
     roadmap: roadmap,
     deadlines: deadlines,
     opportunities: opportunities,
-    weeklyPlan: isDashReady
-      ? getWeeklyPlan(p, matchResult, roadmap, deadlines, lang, state.weeklyVariant)
-      : null,
-    nextSteps: isDashReady ? getNextSteps(p, matchResult, lang) : null,
+    weeklyPlan: dash.weeklyPlan,
+    nextSteps: dash.nextSteps,
     parentSummary: view === 'parent' && hasData ? getParentSummary(p, matchResult, roadmap, lang) : null,
     totalRoadmapSteps: totalRoadmapSteps,
-    doneRoadmapSteps: isDashReady ? Math.min(totalRoadmapSteps, countDoneRoadmapSteps(p.roadmapDone)) : 0
+    doneRoadmapSteps: dash.doneRoadmapSteps
   };
 }
 
