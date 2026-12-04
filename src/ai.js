@@ -1609,6 +1609,15 @@ export function buildStudentContext(profile, matchResult, roadmap, deadlines, la
   ).slice(0, 4000);
 }
 
+/**
+ * Builds the system instruction prompt for Gemini using anonymized student context (never student name).
+ * @param {object} profile Student profile.
+ * @param {object} matchResult Computed stream match result.
+ * @param {object} roadmap Active 2-year roadmap.
+ * @param {Array<object>} deadlines Filtered state/national deadlines.
+ * @param {string} lang Active language code.
+ * @returns {string} System instruction string.
+ */
 export function buildGeminiSystemPrompt(profile, matchResult, roadmap, deadlines, lang) {
   return (
     'You are CareerOS, an honest, warm AI career companion for a 15-year-old student in India who just finished Class 10.\n' +
