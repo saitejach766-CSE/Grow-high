@@ -1,26 +1,22 @@
 // @ts-check
-import { LANGUAGES, loadLanguagePack, t, loc } from './i18n/index.js';
+import { LANGUAGES, loadLanguagePack, t } from './i18n/index.js';
 import { QUIZ_QUESTIONS, EXAMPLE_STUDENT, getEmptyProfile } from './data.js';
 import {
-  VALID_WEEKLY_KEYS,
   MAX_CHAT_INPUT_CHARS,
   CHAT_COOLDOWN_MS,
-  scoreQuiz,
   computeStreamMatches,
   getRoadmap,
   getDeadlines,
   getOpportunities,
   getNextSteps,
   getWeeklyPlan,
-  getParentSummary,
-  getStateObj
+  getParentSummary
 } from './engine.js';
 import {
   SAVE_DEBOUNCE_MS,
   MAX_CHAT_MESSAGES,
   MAX_CHAT_CHARS,
   MAX_NAME_CHARS,
-  sanitizeProfile,
   loadPersistedState,
   flushPersistedState,
   hasGeminiConsent,

@@ -59,6 +59,18 @@ swSelf.addEventListener('activate', function (event) {
   swSelf.clients.claim();
 });
 
+function fetchAndCache(req) {
+  return fetch(req).then(function (resp) {
+    if (resp && resp.ok) {
+      const copy = resp.clone();
+      caches.open(CACHE_NAME).then(function (cache) {
+        cache.put(req, copy);
+      });
+    }
+    return resp;
+  });
+}
+
 swSelf.addEventListener('fetch', function (event) {
   const fetchEvent = /** @type {SWFetchEvent} */ (event);
   const req = fetchEvent.request;
@@ -74,19 +86,9 @@ swSelf.addEventListener('fetch', function (event) {
 
   if (isHtmlOrJs) {
     fetchEvent.respondWith(
-      fetch(req)
-        .then(function (resp) {
-          if (resp && resp.ok) {
-            const copy = resp.clone();
-            caches.open(CACHE_NAME).then(function (cache) {
-              cache.put(req, copy);
-            });
-          }
-          return resp;
-        })
-        .catch(function () {
-          return caches.match(req);
-        })
+      fetchAndCache(req).catch(function () {
+        return caches.match(req);
+      })
     );
     return;
   }
@@ -94,15 +96,7 @@ swSelf.addEventListener('fetch', function (event) {
   fetchEvent.respondWith(
     caches.match(req).then(function (cached) {
       if (cached) return cached;
-      return fetch(req).then(function (resp) {
-        if (resp && resp.ok) {
-          const copy = resp.clone();
-          caches.open(CACHE_NAME).then(function (cache) {
-            cache.put(req, copy);
-          });
-        }
-        return resp;
-      });
+      return fetchAndCache(req);
     })
   );
 });

@@ -1,15 +1,12 @@
 // @ts-check
 import { loc } from './i18n/index.js';
-import {
-  SUBJECT_IDS,
-  MAX_HISTORY_TURNS,
-  getStateObj,
-  traitLabel,
-  findWeakestCoreMark,
-  getWeeklyPlan
-} from './engine.js';
+import { SUBJECT_IDS, MAX_HISTORY_TURNS, getStateObj, traitLabel, getWeeklyPlan } from './engine.js';
 
 const MAX_YT_LINKS = 3;
+const MAX_CONTEXT_CHARS = 4000;
+const NANO_CHECK_TIMEOUT_MS = 1200;
+const NANO_CREATE_TIMEOUT_MS = 3000;
+const NANO_PROMPT_TIMEOUT_MS = 4000;
 const STREAM_KEYWORDS_RE =
   /\b(pcm|pcb|mpc|bipc|pcmb|commerce|arts|humanities|polytechnic|iti|diploma|jee|neet|clat|ca|cet)\b/gi;
 
@@ -478,25 +475,7 @@ function resolveFollowUpBanner(chatHistory, question, q, flags, L) {
 }
 
 function buildPlanOppCompareReply(flags, ctx) {
-  const {
-    profile,
-    matchResult,
-    roadmap,
-    deadlines,
-    lang,
-    L,
-    st,
-    top1,
-    top2,
-    m,
-    quiz,
-    maths,
-    sci,
-    eng,
-    comp,
-    pcmMatch,
-    polyMatch
-  } = ctx;
+  const { profile, matchResult, roadmap, deadlines, lang, L, st, top1, top2, quiz, maths, sci, eng } = ctx;
   if (flags.isPlan) {
     const planBlocks = getWeeklyPlan(profile, matchResult, roadmap, deadlines, lang);
     return (
@@ -700,7 +679,7 @@ function buildPlanOppCompareReply(flags, ctx) {
 }
 
 function buildSkillSubjectNdaReply(flags, ctx) {
-  const { L, profile, st, maths, sci, eng, comp, tPct, m, quiz } = ctx;
+  const { L, maths, sci, eng, comp, tPct } = ctx;
   if (flags.isCodingTech) {
     return (
       ctx.followUpBanner +
@@ -1066,7 +1045,7 @@ function buildMedicalParentReply(flags, ctx) {
 }
 
 function buildPolyCommerceDeadlineReply(flags, ctx) {
-  const { profile, roadmap, st, lang, L, maths, sci, eng, comp, tPct, polyMatch, deadlines } = ctx;
+  const { profile, st, lang, L, maths, eng, tPct, deadlines } = ctx;
   if (flags.isPolyIti) {
     return (
       ctx.followUpBanner +
@@ -1238,7 +1217,6 @@ function buildDefaultCompanionReply(ctx) {
     deadlines,
     lang,
     L,
-    st,
     maths,
     sci,
     eng,
@@ -1606,7 +1584,7 @@ export function buildStudentContext(profile, matchResult, roadmap, deadlines, la
       })
       .join('; ') +
     '.'
-  ).slice(0, 4000);
+  ).slice(0, MAX_CONTEXT_CHARS);
 }
 
 /**
@@ -1838,7 +1816,7 @@ export async function detectChromeNanoAvailable() {
     if (runtimeGlobal.LanguageModel && typeof runtimeGlobal.LanguageModel.availability === 'function') {
       const status = await withTimeout(
         runtimeGlobal.LanguageModel.availability({ expectedOutputs: [{ type: 'text', languages: ['en'] }] }),
-        1200
+        NANO_CHECK_TIMEOUT_MS
       );
       return status === 'available' || status === 'readily';
     }
@@ -1847,7 +1825,7 @@ export async function detectChromeNanoAvailable() {
       runtimeGlobal.ai.languageModel &&
       typeof runtimeGlobal.ai.languageModel.capabilities === 'function'
     ) {
-      const caps = await withTimeout(runtimeGlobal.ai.languageModel.capabilities(), 1200);
+      const caps = await withTimeout(runtimeGlobal.ai.languageModel.capabilities(), NANO_CHECK_TIMEOUT_MS);
       return caps && (caps.available === 'readily' || caps.available === 'available');
     }
   } catch (e) {
@@ -1863,7 +1841,7 @@ async function createNanoSession(runtimeGlobal, systemText) {
         expectedOutputs: [{ type: 'text', languages: ['en'] }],
         initialPrompts: [{ role: 'system', content: systemText }]
       }),
-      3000
+      NANO_CREATE_TIMEOUT_MS
     );
   }
   if (
@@ -1871,7 +1849,10 @@ async function createNanoSession(runtimeGlobal, systemText) {
     runtimeGlobal.ai.languageModel &&
     typeof runtimeGlobal.ai.languageModel.create === 'function'
   ) {
-    return withTimeout(runtimeGlobal.ai.languageModel.create({ systemPrompt: systemText }), 3000);
+    return withTimeout(
+      runtimeGlobal.ai.languageModel.create({ systemPrompt: systemText }),
+      NANO_CREATE_TIMEOUT_MS
+    );
   }
   return null;
 }
@@ -1906,7 +1887,7 @@ export async function askChromeNano(question, profile, matchResult, roadmap, dea
   try {
     session = await createNanoSession(runtimeGlobal, systemText);
     if (!session) throw new Error('On-device model unavailable');
-    const reply = await withTimeout(session.prompt(promptWithMemory), 4000);
+    const reply = await withTimeout(session.prompt(promptWithMemory), NANO_PROMPT_TIMEOUT_MS);
     if (!reply || !String(reply).trim()) throw new Error('Empty on-device response');
     return String(reply).trim();
   } finally {

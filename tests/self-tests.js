@@ -1,11 +1,5 @@
 import { UI, loadLanguagePack, t } from '../src/i18n/index.js';
-import {
-  SUBJECTS,
-  STATES,
-  QUIZ_QUESTIONS,
-  EXAMPLE_STUDENT,
-  getEmptyProfile
-} from '../src/data.js';
+import { STATES, EXAMPLE_STUDENT, getEmptyProfile } from '../src/data.js';
 import {
   VALID_WEEKLY_KEYS,
   MAX_HISTORY_TURNS,
@@ -18,7 +12,6 @@ import {
   getWeeklyPlan
 } from '../src/engine.js';
 import {
-  stripPiiFromText,
   buildStudentContext,
   buildGeminiSystemPrompt,
   buildGeminiContents,
