@@ -1,6 +1,6 @@
 # CareerOS — Class 10 Stream & Career Companion
 
-[![CareerOS CI](https://github.com/saitejach766-CSE/CareerOS/actions/workflows/test.yml/badge.svg)](https://github.com/saitejach766-CSE/CareerOS/actions/workflows/test.yml) [![Test Status](https://img.shields.io/badge/tests-passing-3f6b4a)](.github/workflows/test.yml)
+[![CareerOS CI](https://github.com/saitejach766-CSE/Grow-high/actions/workflows/test.yml/badge.svg)](https://github.com/saitejach766-CSE/Grow-high/actions/workflows/test.yml)
 
 An offline-first, multilingual (English, हिन्दी, తెలుగు, தமிழ்) AI career companion helping Indian Class 10 students move thoughtfully from board exam results into the right academic, vocational, or technical stream.
 
@@ -47,15 +47,15 @@ Zero-build vanilla ES modules served directly over HTTP:
 4. Open `http://localhost:8080/` in your browser.
 
 ## How to Test
-- **In-Browser Self-Test Runner**: Open `http://localhost:8080/?test=1` (powered by `tests/self-tests.js`, 70+ assertions) or `http://localhost:8080/tests/test-suite.html` in a browser.
+- **In-Browser Self-Test Runner**: Open `http://localhost:8080/?test=1` (powered by `tests/self-tests.js`, 72 assertions) or `http://localhost:8080/tests/test-suite.html` (backed by `tests/test-suite-runner.js`, 99 assertions) in a browser.
 - **Node Test Runner + jsdom (CI / Local Node 22+)**:
   ```bash
-  npm install
+  npm ci
   npm run check
   npm run test:cov
   npm run build
   ```
-  Runs `tests/unit.test.mjs` (11 test suites covering scoring, matching, all 6 `CONFLICT_CHECKERS` fire/non-fire & null-mark cases, all states × streams × 4 languages matrix, i18n completeness, edge cases, WCAG AA contrast, PII stripping, sanitization, mocked Gemini, `sw.js` precache verification, build parity, and `start-server.ps1` HTTP 403/415/413/429/400 checks) and `tests/dom.test.mjs` (jsdom checks for landing view, 7-tab navigation, `html[lang]`, focus management to `<h1>` and quiz radiogroup, `#chatBox` log role, Gemini consent flow, and `axe-core` across all 7 views × 4 languages).
+  Runs `tests/unit.test.mjs` (20 tests covering scoring, matching, all 6 `CONFLICT_CHECKERS` fire/non-fire & null-mark cases, all states × streams × 4 languages matrix, i18n completeness, edge cases, WCAG AA contrast, PII stripping, sanitization, mocked Gemini/Chrome AI, `sw.js` precache verification, build parity, and `start-server.ps1` HTTP 403/415/413/429/400 checks) and `tests/dom.test.mjs` (1 end-to-end jsdom + `axe-core` test covering landing view, 7-tab navigation, `html[lang]`, focus management to `<h1>` and quiz radiogroup, `#chatBox` log role, Gemini consent flow, interactive controls, and `axe-core` across all 7 views × 4 languages).
 
 ## Privacy Notes
 - All student marks, quiz answers, checklists, and chat history stay on-device in `localStorage` by default.
