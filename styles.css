@@ -1913,7 +1913,7 @@ body.is-landing .app-shell {
   flex-shrink: 0;
 }
 
-/* Next Steps Cards â€” Pinterest Staggered Masonry Pin Board */
+/* Next Steps Cards — Pinterest Staggered Masonry Pin Board */
 .next-steps-grid {
   column-count: 2;
   column-gap: 12px;

@@ -61,11 +61,16 @@ swSelf.addEventListener('activate', function (event) {
 
 function fetchAndCache(req) {
   return fetch(req).then(function (resp) {
-    if (resp && resp.ok) {
+    if (resp && resp.ok && resp.status === 200) {
       const copy = resp.clone();
-      caches.open(CACHE_NAME).then(function (cache) {
-        cache.put(req, copy);
-      });
+      caches
+        .open(CACHE_NAME)
+        .then(function (cache) {
+          return cache.put(req, copy);
+        })
+        .catch(function () {
+          /* ignore cache write failure */
+        });
     }
     return resp;
   });

@@ -22,6 +22,7 @@ import {
   generateWeeklyPlanLive
 } from '../src/ai.js';
 import { MAX_CHAT_MESSAGES, MAX_CHAT_CHARS, sanitizeProfile } from '../src/storage.js';
+import { renderYoutubeCardsHtml } from '../src/ui.js';
 
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -218,7 +219,7 @@ test('mocked failing Gemini call falls back with visible notice & mocked success
         return { ok: false, status: 503 };
       }
     });
-  } catch (err) {
+  } catch {
     replyText =
       t('en', 'chatFallbackNotice') +
       '\n\n' +
@@ -879,4 +880,82 @@ test('Phase 4+: branch coverage for storage, mark bands, legacy Chrome AI, and s
     rt.gemini = origGem;
     rt.ai = origAi;
   }
+});
+
+test('security and validation hardening: YouTube URLs, non-finite marks, i18n fallback, AI fallbacks', async function () {
+  // 1. renderYoutubeCardsHtml blocks unsafe/non-YouTube URLs while preserving valid ones
+  const ytHtml = renderYoutubeCardsHtml(
+    [
+      { title: 'Safe Watch', url: 'https://www.youtube.com/watch?v=abc123', channelHint: 'CBSE' },
+      { title: 'Safe Short', url: 'https://youtu.be/xyz789' },
+      { title: 'XSS Link', url: 'javascript:alert(1)' },
+      { title: 'Phish Link', url: 'https://evil.example/watch?v=1' },
+      { title: 'Subdomain Trick', url: 'https://youtube.com.evil.example/x' }
+    ],
+    'en'
+  );
+  assert.ok(ytHtml.includes('https://www.youtube.com/watch?v=abc123'));
+  assert.ok(ytHtml.includes('https://youtu.be/xyz789'));
+  assert.ok(!ytHtml.includes('javascript:') && !ytHtml.includes('evil.example'));
+  assert.equal(renderYoutubeCardsHtml([{ title: 'Bad', url: 'http://youtube.com/watch?v=1' }], 'en'), '');
+
+  // 2. Non-finite numeric marks sanitize safely to empty string
+  const infProfile = sanitizeProfile({
+    marks: { maths: Infinity, science: -Infinity, english: NaN, social: 84.6 }
+  });
+  assert.equal(infProfile.marks.maths, '');
+  assert.equal(infProfile.marks.science, '');
+  assert.equal(infProfile.marks.english, '');
+  assert.equal(infProfile.marks.social, 85);
+
+  // 3. loadLanguagePack falls back gracefully on unknown or non-string codes
+  const fallbackPack = await loadLanguagePack('fr');
+  assert.equal(fallbackPack, UI.en);
+  // @ts-expect-error testing runtime fallback for non-string input
+  const nonStringPack = await loadLanguagePack(42);
+  assert.equal(nonStringPack, UI.en);
+
+  // 4. generateCompanionReply insufficient-data guard & generateWeeklyPlanLive partial response padding
+  const emptyP = getEmptyProfile('en');
+  const emptyRes = computeStreamMatches(emptyP, 'en');
+  const emptyRm = getRoadmap(emptyP, 'pcm', 'en');
+  const emptyDl = getDeadlines(emptyP, 'pcm', 'en');
+  const lowDataReply = generateCompanionReply(
+    'Which stream fits me?',
+    emptyP,
+    emptyRes,
+    emptyRm,
+    emptyDl,
+    'en'
+  );
+  assert.ok(lowDataReply.includes('3 subject marks'));
+
+  const ex = clone(EXAMPLE_STUDENT);
+  const resEx = computeStreamMatches(ex, 'en');
+  const rmEx = getRoadmap(ex, 'pcm', 'en');
+  const dlEx = getDeadlines(ex, 'pcm', 'en');
+  const paddedPlan = await generateWeeklyPlanLive(ex, resEx, rmEx, dlEx, 'en', {
+    fetchFn: async function () {
+      return new Response(JSON.stringify({ text: JSON.stringify(['Only one item']) }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+  });
+  assert.equal(paddedPlan.source, 'live');
+  assert.equal(paddedPlan.items.length, 5);
+  assert.equal(paddedPlan.items[0], 'Only one item');
+
+  // 5. askGeminiDefault rejects cleanly when proxy returns empty body
+  await assert.rejects(
+    askGeminiDefault('Help?', ex, resEx, rmEx, dlEx, 'en', [], {
+      fetchFn: async function () {
+        return new Response(JSON.stringify({ text: '   ' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+    }),
+    /Empty live AI response|Live Gemini/
+  );
 });

@@ -9,6 +9,7 @@ const DIST = path.join(ROOT, 'dist');
 
 async function build() {
   await fs.mkdir(DIST, { recursive: true });
+  await fs.rm(path.join(DIST, 'src'), { recursive: true, force: true });
   await fs.mkdir(path.join(DIST, 'assets'), { recursive: true });
 
   await esbuild.build({
